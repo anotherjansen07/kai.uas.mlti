@@ -1,0 +1,2114 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Access by KAI - Prototype ITSM & Pemesanan Tiket (UAS MLTI)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js untuk Visualisasi Grafik KPI & Overview -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        kai: {
+                            navy: '#0F1E54',
+                            blue: '#1E40AF',
+                            light: '#EFF6FF',
+                            orange: '#F97316',
+                            accent: '#2563EB'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; }
+        .tab-active { background-color: #1E40AF; color: white; }
+        .sidebar-active { background-color: rgba(255, 255, 255, 0.15); border-left: 4px solid #F97316; font-weight: 600; }
+        .card-shadow { box-shadow: 0 4px 20px -2px rgba(15, 30, 84, 0.06); }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- TOP ACADEMIC BANNER & MODE SWITCHER -->
+    <div class="bg-slate-900 text-white px-4 py-2.5 sticky top-0 z-50 shadow-md no-print">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs md:text-sm">
+                <span class="bg-orange-500 text-white font-bold px-2 py-0.5 rounded text-xs">PROTOTYPE UAS MLTI</span>
+                <span class="font-medium text-slate-200 truncate max-w-md lg:max-w-2xl" title="Analisis dan Perancangan Manajemen Layanan Teknologi Informasi pada Sistem Pembelian Tiket Kereta Api Online melalui Access by KAI">
+                    Analisis & Perancangan MLTI: Sistem Pembelian Tiket Kereta Api Online (Access by KAI)
+                </span>
+            </div>
+            
+            <!-- Mode Switcher (Customer App vs ITSM Admin Dashboard) -->
+            <div class="flex items-center bg-slate-800 p-1 rounded-lg border border-slate-700">
+                <button onclick="switchMainMode('customer')" id="btn-mode-customer" class="px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 bg-blue-600 text-white shadow">
+                    <i class="fa-solid fa-train"></i> Customer App
+                </button>
+                <button onclick="switchMainMode('itsm')" id="btn-mode-itsm" class="px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
+                    <i class="fa-solid fa-chart-line"></i> ITSM Dashboard (ITIL)
+                </button>
+                <button onclick="resetSimulationData()" title="Reset Data Simulasi Awal" class="ml-2 px-2.5 py-1.5 rounded-md text-xs text-slate-400 hover:text-red-400 hover:bg-slate-700 transition">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CUSTOM TOAST NOTIFICATION -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print"></div>
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN 1: CUSTOMER APPLICATION (ACCESS BY KAI)                        -->
+    <!-- ===================================================================== -->
+    <div id="app-customer" class="min-h-screen flex flex-col">
+        <!-- Customer Navbar -->
+        <header class="bg-white border-b border-slate-200 sticky top-11 z-40 shadow-sm no-print">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <!-- Logo -->
+                <div class="flex items-center gap-3 cursor-pointer" onclick="navigateCustomer('beranda')">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-kai-navy to-kai-blue flex items-center justify-center text-white font-extrabold text-lg shadow">
+                        KAI
+                    </div>
+                    <div>
+                        <span class="font-extrabold text-xl text-kai-navy tracking-tight">Access</span>
+                        <span class="text-xs font-bold text-orange-500 block -mt-1">by KAI (Simulasi)</span>
+                    </div>
+                </div>
+
+                <!-- Desktop Nav -->
+                <nav class="hidden md:flex items-center space-x-1">
+                    <button onclick="navigateCustomer('beranda')" id="nav-cust-beranda" class="cust-nav px-4 py-2 rounded-lg text-sm font-semibold text-kai-blue bg-blue-50">Beranda</button>
+                    <button onclick="navigateCustomer('pesan')" id="nav-cust-pesan" class="cust-nav px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">Pesan Tiket</button>
+                    <button onclick="navigateCustomer('pesanan')" id="nav-cust-pesanan" class="cust-nav px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+                        Pesanan Saya <span id="badge-pesanan-count" class="bg-orange-500 text-white text-xs px-1.5 py-0.2 rounded-full">2</span>
+                    </button>
+                    <button onclick="navigateCustomer('bantuan')" id="nav-cust-bantuan" class="cust-nav px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">Bantuan & Survei</button>
+                </nav>
+
+                <!-- User / Login Status -->
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleCustomerLogin()" id="btn-cust-login" class="px-4 py-2 rounded-xl text-sm font-semibold border border-kai-blue text-kai-blue hover:bg-kai-blue hover:text-white transition flex items-center gap-2">
+                        <i class="fa-regular fa-user"></i> <span id="cust-user-label">Masuk / Akun</span>
+                    </button>
+                </div>
+            </div>
+            <!-- Mobile Nav -->
+            <div class="flex md:hidden border-t border-slate-100 bg-slate-50 px-2 py-1.5 justify-around text-xs">
+                <button onclick="navigateCustomer('beranda')" class="py-1 px-2 font-semibold text-kai-navy">Beranda</button>
+                <button onclick="navigateCustomer('pesan')" class="py-1 px-2 font-semibold text-slate-600">Pesan Tiket</button>
+                <button onclick="navigateCustomer('pesanan')" class="py-1 px-2 font-semibold text-slate-600">Pesanan Saya</button>
+                <button onclick="navigateCustomer('bantuan')" class="py-1 px-2 font-semibold text-slate-600">Bantuan</button>
+            </div>
+        </header>
+
+        <!-- Main Customer Content -->
+        <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            
+            <!-- VIEW A: BERANDA & PENCARIAN KERETA -->
+            <section id="cust-view-beranda" class="space-y-8">
+                <!-- Hero Section -->
+                <div class="relative rounded-3xl overflow-hidden bg-gradient-to-r from-kai-navy via-kai-blue to-blue-700 text-white p-8 md:p-12 shadow-xl">
+                    <div class="relative z-10 max-w-2xl space-y-4">
+                        <span class="inline-block bg-white/15 backdrop-blur-sm text-blue-100 text-xs font-semibold px-3 py-1 rounded-full border border-white/20">
+                            <i class="fa-solid fa-sparkles text-orange-400 mr-1"></i> Layanan Transportasi Digital Terintegrasi
+                        </span>
+                        <h1 class="text-3xl md:text-4xl lg:text-5xl font-extrabold leading-tight">
+                            Perjalanan Lebih Mudah Bersama Access by KAI
+                        </h1>
+                        <p class="text-blue-100 text-base md:text-lg">
+                            Cari jadwal, pesan tiket, dan nikmati perjalanan kereta api dengan mudah.
+                        </p>
+                    </div>
+                    <!-- Decorative Train Icon -->
+                    <i class="fa-solid fa-train-subway text-white/10 text-[180px] absolute -right-6 -bottom-8 pointer-events-none"></i>
+                </div>
+
+                <!-- Form Pencarian Tiket -->
+                <div class="bg-white rounded-2xl p-6 md:p-8 card-shadow border border-slate-100 -mt-12 relative z-20 mx-2 md:mx-6">
+                    <h2 class="text-lg font-bold text-kai-navy mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-magnifying-glass text-kai-blue"></i> Cari & Pesan Tiket Kereta Api
+                    </h2>
+                    <form id="form-search-train" onsubmit="handleSearchTrains(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1.5">Stasiun Asal</label>
+                            <div class="relative">
+                                <i class="fa-solid fa-train text-slate-400 absolute left-3.5 top-3.5"></i>
+                                <select id="search-origin" required class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-kai-blue focus:outline-none">
+                                    <option value="Yogyakarta (YK)">Yogyakarta (YK)</option>
+                                    <option value="Solo Balapan (SLO)">Solo Balapan (SLO)</option>
+                                    <option value="Gambir (GMR)">Gambir (GMR)</option>
+                                    <option value="Bandung (BD)">Bandung (BD)</option>
+                                    <option value="Surabaya Gubeng (SGU)">Surabaya Gubeng (SGU)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1.5">Stasiun Tujuan</label>
+                            <div class="relative">
+                                <i class="fa-solid fa-location-dot text-orange-500 absolute left-3.5 top-3.5"></i>
+                                <select id="search-dest" required class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-kai-blue focus:outline-none">
+                                    <option value="Gambir (GMR)">Gambir (GMR)</option>
+                                    <option value="Surabaya Gubeng (SGU)">Surabaya Gubeng (SGU)</option>
+                                    <option value="Bandung (BD)">Bandung (BD)</option>
+                                    <option value="Yogyakarta (YK)">Yogyakarta (YK)</option>
+                                    <option value="Solo Balapan (SLO)">Solo Balapan (SLO)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1.5">Tanggal Keberangkatan</label>
+                            <input type="date" id="search-date" required class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-kai-blue focus:outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1.5">Jumlah Penumpang</label>
+                            <select id="search-passengers" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-kai-blue focus:outline-none">
+                                <option value="1">1 Dewasa</option>
+                                <option value="2">2 Dewasa</option>
+                                <option value="3">3 Dewasa</option>
+                                <option value="4">4 Dewasa</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <button type="submit" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2.5 px-6 rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-search"></i> Cari Kereta
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Hasil Pencarian Kereta -->
+                <div id="search-results-section" class="space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-xl font-bold text-kai-navy" id="search-result-title">Jadwal Kereta Tersedia</h3>
+                            <p class="text-sm text-slate-500" id="search-result-subtitle">Menampilkan rute populer simulasi hari ini</p>
+                        </div>
+                        <span class="text-xs bg-blue-50 text-kai-blue font-semibold px-3 py-1.5 rounded-lg border border-blue-100">
+                            <i class="fa-solid fa-circle-info mr-1"></i> Klik "Pilih Kereta" untuk simulasi pemesanan
+                        </span>
+                    </div>
+
+                    <div id="train-list-container" class="grid grid-cols-1 gap-4">
+                        <!-- Diisi secara dinamis oleh JavaScript -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW B: PEMESANAN TIKET (CHECKOUT & PEMBAYARAN) -->
+            <section id="cust-view-pesan" class="hidden max-w-4xl mx-auto space-y-6">
+                <div class="flex items-center gap-3">
+                    <button onclick="navigateCustomer('beranda')" class="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <div>
+                        <h2 class="text-2xl font-bold text-kai-navy">Pemesanan & Pembayaran Tiket</h2>
+                        <p class="text-sm text-slate-500">Lengkapi data penumpang dan selesaikan simulasi pembayaran</p>
+                    </div>
+                </div>
+
+                <div id="booking-empty-state" class="bg-white rounded-2xl p-8 text-center card-shadow border border-slate-100">
+                    <i class="fa-solid fa-ticket text-5xl text-slate-300 mb-3"></i>
+                    <h3 class="text-lg font-bold text-slate-700">Belum Ada Kereta Dipilih</h3>
+                    <p class="text-sm text-slate-500 mb-4">Silakan cari dan pilih jadwal kereta api terlebih dahulu di halaman Beranda.</p>
+                    <button onclick="navigateCustomer('beranda')" class="bg-kai-blue text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-kai-navy transition">
+                        Cari Jadwal Kereta
+                    </button>
+                </div>
+
+                <div id="booking-form-container" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Kolom Kiri: Form Data Penumpang & Metode Bayar -->
+                    <div class="lg:col-span-2 space-y-6">
+                        <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100 space-y-4">
+                            <h3 class="font-bold text-kai-navy border-b pb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-id-card text-kai-blue"></i> 1. Data Penumpang (Simulasi)
+                            </h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Lengkap Penumpang Utama</label>
+                                    <input type="text" id="book-name" value="Budi Santoso (Simulasi)" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor Identitas (NIK Simulasi)</label>
+                                    <input type="text" id="book-nik" value="3404010101990001" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Email Aktif</label>
+                                    <input type="email" id="book-email" value="budi.simulasi@student.ac.id" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor Telepon</label>
+                                    <input type="text" id="book-phone" value="081234567890" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100 space-y-4">
+                            <h3 class="font-bold text-kai-navy border-b pb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-wallet text-kai-blue"></i> 2. Metode Pembayaran Simulasi
+                            </h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <label class="border-2 border-kai-blue bg-blue-50/50 rounded-xl p-3 cursor-pointer flex items-center gap-3">
+                                    <input type="radio" name="payment_method" value="KAIPay" checked class="text-kai-blue">
+                                    <div>
+                                        <div class="font-bold text-sm text-kai-navy">KAIPay</div>
+                                        <div class="text-xs text-slate-500">Instan & Bebas Admin</div>
+                                    </div>
+                                </label>
+                                <label class="border border-slate-200 rounded-xl p-3 cursor-pointer flex items-center gap-3 hover:bg-slate-50">
+                                    <input type="radio" name="payment_method" value="Virtual Account">
+                                    <div>
+                                        <div class="font-bold text-sm text-slate-700">Virtual Account</div>
+                                        <div class="text-xs text-slate-500">BRI / Mandiri / BNI</div>
+                                    </div>
+                                </label>
+                                <label class="border border-slate-200 rounded-xl p-3 cursor-pointer flex items-center gap-3 hover:bg-slate-50">
+                                    <input type="radio" name="payment_method" value="QRIS">
+                                    <div>
+                                        <div class="font-bold text-sm text-slate-700">QRIS</div>
+                                        <div class="text-xs text-slate-500">Scan Cepat</div>
+                                    </div>
+                                </label>
+                            </div>
+
+                            <!-- Simulasi Hasil Transaksi (Berhasil / Gagal untuk pengujian KPI ITSM) -->
+                            <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mt-4">
+                                <div class="text-xs font-bold text-amber-800 uppercase mb-1 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-flask"></i> Kontrol Simulasi Akademik MLTI
+                                </div>
+                                <p class="text-xs text-amber-700 mb-3">
+                                    Pilih skenario hasil pembayaran untuk menguji dampaknya terhadap KPI <em>Service Operation</em> di Dashboard ITSM:
+                                </p>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" onclick="processSimulatedPayment('Berhasil')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center gap-1.5">
+                                        <i class="fa-solid fa-circle-check"></i> Bayar & Simulasikan BERHASIL
+                                    </button>
+                                    <button type="button" onclick="processSimulatedPayment('Gagal')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition flex items-center gap-1.5">
+                                        <i class="fa-solid fa-circle-xmark"></i> Simulasikan GAGAL (Timeout/Gangguan)
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kolom Kanan: Ringkasan Kereta -->
+                    <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100 h-fit space-y-4">
+                        <h3 class="font-bold text-kai-navy border-b pb-3">Ringkasan Perjalanan</h3>
+                        <div id="booking-summary-details" class="space-y-3 text-sm">
+                            <!-- Diisi via JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW C: PESANAN SAYA & E-TICKET -->
+            <section id="cust-view-pesanan" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-2xl font-bold text-kai-navy">Pesanan Saya & E-Ticket</h2>
+                        <p class="text-sm text-slate-500">Riwayat transaksi pemesanan tiket dan dokumen E-Ticket elektronik</p>
+                    </div>
+                    <button onclick="navigateCustomer('beranda')" class="bg-kai-blue text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-kai-navy transition w-fit">
+                        + Pesan Tiket Baru
+                    </button>
+                </div>
+
+                <div id="my-orders-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Diisi via JS -->
+                </div>
+            </section>
+
+            <!-- VIEW D: CUSTOMER SUPPORT & SURVEI KEPUASAN -->
+            <section id="cust-view-bantuan" class="hidden space-y-8">
+                <div>
+                    <h2 class="text-2xl font-bold text-kai-navy">Pusat Bantuan & Survei Kepuasan Pelanggan</h2>
+                    <p class="text-sm text-slate-500">Layanan pengaduan kendala transaksi (Incident/Request) dan evaluasi kualitas layanan</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Form Pengajuan Keluhan -->
+                    <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100 space-y-4">
+                        <h3 class="font-bold text-kai-navy text-lg flex items-center gap-2">
+                            <i class="fa-solid fa-headset text-kai-blue"></i> Ajukan Keluhan Layanan
+                        </h3>
+                        <form onsubmit="handleSubmitComplaint(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori Keluhan</label>
+                                <select id="comp-category" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                                    <option value="Pembayaran Terpotong / Gagal">Pembayaran Terpotong / Gagal</option>
+                                    <option value="E-Ticket Belum Terbit">E-Ticket Belum Terbit</option>
+                                    <option value="Kesalahan Jadwal / Kursi">Kesalahan Jadwal / Kursi</option>
+                                    <option value="Aplikasi Lambat / Error">Aplikasi Lambat / Error</option>
+                                    <option value="Pembatalan & Refund Tiket">Pembatalan & Refund Tiket</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Kode Booking Terkait (Opsional)</label>
+                                <input type="text" id="comp-booking" placeholder="Contoh: KAI8821X" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Deskripsi Masalah</label>
+                                <textarea id="comp-desc" rows="3" required placeholder="Jelaskan kendala yang Anda alami secara rinci..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm"></textarea>
+                            </div>
+                            <button type="submit" class="w-full bg-kai-blue hover:bg-kai-navy text-white font-semibold py-2.5 rounded-xl transition shadow">
+                                Kirim Tiket Keluhan
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Form Survei Kepuasan Pelanggan (CSAT) -->
+                    <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100 space-y-4">
+                        <h3 class="font-bold text-kai-navy text-lg flex items-center gap-2">
+                            <i class="fa-solid fa-star text-amber-400"></i> Survei Kepuasan Pelanggan (CSAT)
+                        </h3>
+                        <p class="text-xs text-slate-500">Penilaian Anda langsung memperbarui <strong>Customer Satisfaction Score</strong> pada Dashboard ITSM.</p>
+                        <form onsubmit="handleCustomerSurvey(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Kode Booking / Nomor Tiket</label>
+                                <input type="text" id="surv-cust-code" value="KAI9021A" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-2">Tingkat Kepuasan Layanan (Skala 1 - 5)</label>
+                                <div class="flex gap-2" id="star-rating-group">
+                                    <label class="flex-1 text-center border rounded-xl py-2 cursor-pointer hover:bg-amber-50 has-[:checked]:bg-amber-100 has-[:checked]:border-amber-500 font-bold text-sm">
+                                        <input type="radio" name="cust_rating" value="1" class="hidden"> 1 😞
+                                    </label>
+                                    <label class="flex-1 text-center border rounded-xl py-2 cursor-pointer hover:bg-amber-50 has-[:checked]:bg-amber-100 has-[:checked]:border-amber-500 font-bold text-sm">
+                                        <input type="radio" name="cust_rating" value="2" class="hidden"> 2 🙁
+                                    </label>
+                                    <label class="flex-1 text-center border rounded-xl py-2 cursor-pointer hover:bg-amber-50 has-[:checked]:bg-amber-100 has-[:checked]:border-amber-500 font-bold text-sm">
+                                        <input type="radio" name="cust_rating" value="3" class="hidden"> 3 😐
+                                    </label>
+                                    <label class="flex-1 text-center border rounded-xl py-2 cursor-pointer hover:bg-amber-50 has-[:checked]:bg-amber-100 has-[:checked]:border-amber-500 font-bold text-sm">
+                                        <input type="radio" name="cust_rating" value="4" class="hidden"> 4 🙂
+                                    </label>
+                                    <label class="flex-1 text-center border rounded-xl py-2 cursor-pointer hover:bg-amber-50 has-[:checked]:bg-amber-100 has-[:checked]:border-amber-500 font-bold text-sm">
+                                        <input type="radio" name="cust_rating" value="5" checked class="hidden"> 5 🤩
+                                    </label>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Kemudahan Penggunaan Aplikasi (1-5)</label>
+                                <select id="surv-cust-ease" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                                    <option value="5">5 - Sangat Mudah Digunakan</option>
+                                    <option value="4">4 - Mudah Digunakan</option>
+                                    <option value="3">3 - Cukup Mudah</option>
+                                    <option value="2">2 - Sulit</option>
+                                    <option value="1">1 - Sangat Sulit</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Saran & Masukan</label>
+                                <input type="text" id="surv-cust-comment" placeholder="Tulis masukan singkat Anda..." class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                            </div>
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl transition shadow">
+                                Kirim Penilaian Kepuasan
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Daftar Tiket Keluhan Pelanggan -->
+                <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100">
+                    <h3 class="font-bold text-kai-navy text-lg mb-4">Status Penanganan Keluhan Anda</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                                    <th class="py-3 px-3">No. Tiket</th>
+                                    <th class="py-3 px-3">Kategori</th>
+                                    <th class="py-3 px-3">Deskripsi</th>
+                                    <th class="py-3 px-3">Waktu</th>
+                                    <th class="py-3 px-3">Status</th>
+                                    <th class="py-3 px-3">Aksi Simulasi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="complaints-table-body" class="divide-y divide-slate-100">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer Customer App -->
+        <footer class="bg-white border-t border-slate-200 py-6 mt-12 no-print">
+            <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500 space-y-1">
+                <p class="font-semibold text-slate-700">Prototype Akademik UAS Manajemen Layanan Teknologi Informasi (MLTI)</p>
+                <p>Simulasi Sistem Pemesanan Tiket Kereta Api Online (Access by KAI) & ITIL Service Management Dashboard. Bukan aplikasi resmi PT KAI (Persero).</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- MODAL E-TICKET -->
+    <div id="modal-eticket" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="bg-gradient-to-r from-kai-navy to-kai-blue p-5 text-white flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-ticket text-orange-400 text-xl"></i>
+                    <div>
+                        <h3 class="font-extrabold text-base tracking-wide">E-TICKET KERETA API</h3>
+                        <p class="text-[11px] text-blue-200">Access by KAI — Boarding Pass Elektronik</p>
+                    </div>
+                </div>
+                <button onclick="closeETicketModal()" class="text-white/80 hover:text-white text-lg no-print">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div id="eticket-content" class="p-6 space-y-4">
+                <!-- Diisi via JS -->
+            </div>
+
+            <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex gap-3 no-print">
+                <button onclick="downloadSimulatedTicket()" class="flex-1 bg-kai-blue hover:bg-kai-navy text-white font-semibold py-2.5 rounded-xl text-sm transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-download"></i> Unduh Tiket (.txt)
+                </button>
+                <button onclick="window.print()" class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold rounded-xl text-sm transition">
+                    <i class="fa-solid fa-print"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN 2: IT SERVICE MANAGEMENT DASHBOARD (ITIL FRAMEWORK)            -->
+    <!-- ===================================================================== -->
+    <div id="app-itsm" class="hidden min-h-screen flex flex-col lg:flex-row bg-slate-100">
+        
+        <!-- Sidebar Navigasi ITSM -->
+        <aside class="w-full lg:w-72 bg-kai-navy text-white flex-shrink-0 flex flex-col justify-between shadow-xl">
+            <div>
+                <div class="p-6 border-b border-white/10">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-orange-500 flex items-center justify-center font-extrabold text-white shadow">
+                            ITIL
+                        </div>
+                        <div>
+                            <h1 class="font-bold text-base leading-tight">ITSM Dashboard</h1>
+                            <p class="text-xs text-blue-300">Access by KAI Monitoring</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigation Menu -->
+                <nav class="p-3 space-y-1 text-sm">
+                    <div class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-300/70">Utama</div>
+                    <button onclick="navigateITSM('overview')" id="side-overview" class="itsm-nav w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 sidebar-active transition">
+                        <i class="fa-solid fa-gauge-high w-4 text-center"></i> Overview Dashboard
+                    </button>
+                    <button onclick="navigateITSM('kpi-dashboard')" id="side-kpi-dashboard" class="itsm-nav w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 text-blue-100 hover:bg-white/10 transition">
+                        <i class="fa-solid fa-chart-pie w-4 text-center"></i> KPI Monitoring Dashboard
+                    </button>
+
+                    <div class="px-3 pt-4 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-300/70">Siklus Hidup ITIL</div>
+                    <button onclick="navigateITSM('strategy')" id="side-strategy" class="itsm-nav w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 text-blue-100 hover:bg-white/10 transition">
+                        <i class="fa-solid fa-chess w-4 text-center"></i> Service Strategy
+                    </button>
+                    <button onclick="navigateITSM('design')" id="side-design" class="itsm-nav w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 text-blue-100 hover:bg-white/10 transition">
+                        <i class="fa-solid fa-compass-drafting w-4 text-center"></i> Service Design
+                    </button>
+                    <button onclick="navigateITSM('transition')" id="side-transition" class="itsm-nav w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 text-blue-100 hover:bg-white/10 transition">
+                        <i class="fa-solid fa-code-branch w-4 text-center"></i> Service Transition
+                    </button>
+                    <button onclick="navigateITSM('operation')" id="side-operation" class="itsm-nav w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 text-blue-100 hover:bg-white/10 transition">
+                        <i class="fa-solid fa-server w-4 text-center"></i> Service Operation
+                    </button>
+                    <button onclick="navigateITSM('csi')" id="side-csi" class="itsm-nav w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 text-blue-100 hover:bg-white/10 transition">
+                        <i class="fa-solid fa-arrows-spin w-4 text-center"></i> Continual Service Improvement
+                    </button>
+
+                    <div class="px-3 pt-4 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-300/70">Operasional Data</div>
+                    <button onclick="navigateITSM('datacollection')" id="side-datacollection" class="itsm-nav w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 text-blue-100 hover:bg-white/10 transition">
+                        <i class="fa-solid fa-database w-4 text-center"></i> Data Collection Interface
+                    </button>
+                </nav>
+            </div>
+
+            <div class="p-4 m-3 rounded-2xl bg-white/5 border border-white/10 text-xs text-blue-200 space-y-2">
+                <div class="font-bold text-white flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Integrasi Aktif
+                </div>
+                <p class="leading-relaxed text-[11px]">
+                    Transaksi & survei pada <strong>Customer App</strong> otomatis memperbarui metrik KPI di dashboard ini.
+                </p>
+            </div>
+        </aside>
+
+        <!-- Konten Utama ITSM -->
+        <main class="flex-1 p-4 md:p-8 overflow-y-auto space-y-6">
+            
+            <!-- Header Konteks ITSM -->
+            <div class="bg-white rounded-2xl p-5 card-shadow border border-slate-200/60 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <span class="text-xs font-bold text-kai-blue uppercase tracking-wider" id="itsm-breadcrumb">ITIL Service Management / Overview</span>
+                    <h2 class="text-2xl font-extrabold text-kai-navy" id="itsm-page-title">Overview Kinerja Layanan TI</h2>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
+                        <i class="fa-solid fa-check-circle mr-1"></i> Target Tercapai
+                    </span>
+                    <span class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 font-semibold border border-amber-200">
+                        <i class="fa-solid fa-triangle-exclamation mr-1"></i> Mendekati Target
+                    </span>
+                    <span class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-semibold border border-rose-200">
+                        <i class="fa-solid fa-circle-xmark mr-1"></i> Tidak Memenuhi Target
+                    </span>
+                </div>
+            </div>
+
+            <!-- 1. VIEW: OVERVIEW DASHBOARD -->
+            <section id="itsm-view-overview" class="space-y-6">
+                <!-- 8 Summary Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="overview-summary-cards">
+                    <!-- Diisi via JS -->
+                </div>
+
+                <!-- 4 Grafik Simulasi 6 Bulan -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-2xl card-shadow border border-slate-100">
+                        <h3 class="font-bold text-kai-navy mb-1">Volume Transaksi Pemesanan (6 Bulan)</h3>
+                        <p class="text-xs text-slate-500 mb-4">Tren total transaksi tiket bulanan pada Access by KAI</p>
+                        <div class="h-64"><canvas id="chart-monthly-tx"></canvas></div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-2xl card-shadow border border-slate-100">
+                        <h3 class="font-bold text-kai-navy mb-1">Perbandingan Transaksi Berhasil vs Gagal</h3>
+                        <p class="text-xs text-slate-500 mb-4">Proporsi keberhasilan pemrosesan pembayaran tiket</p>
+                        <div class="h-64"><canvas id="chart-success-fail"></canvas></div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-2xl card-shadow border border-slate-100">
+                        <h3 class="font-bold text-kai-navy mb-1">Tren Kepuasan Pelanggan (CSAT %)</h3>
+                        <p class="text-xs text-slate-500 mb-4">Target minimal layanan: 90%</p>
+                        <div class="h-64"><canvas id="chart-csat-trend"></canvas></div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-2xl card-shadow border border-slate-100">
+                        <h3 class="font-bold text-kai-navy mb-1">Jumlah Keluhan Pelanggan per Bulan</h3>
+                        <p class="text-xs text-slate-500 mb-4">Laporan insiden & permintaan bantuan pengguna</p>
+                        <div class="h-64"><canvas id="chart-complaints-trend"></canvas></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. VIEW: KPI REVIEW PER SIKLUS ITIL (Digunakan untuk Strategy, Design, Transition, Operation) -->
+            <section id="itsm-view-cycle" class="hidden space-y-6">
+                <div id="cycle-description-banner" class="bg-blue-50 border border-blue-200 rounded-2xl p-5 text-sm text-kai-navy">
+                    <!-- Deskripsi siklus ITIL diisi via JS -->
+                </div>
+
+                <div id="cycle-kpi-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <!-- Kartu KPI spesifik siklus diisi via JS -->
+                </div>
+            </section>
+
+            <!-- 3. VIEW: CONTINUAL SERVICE IMPROVEMENT (KPI + 7-STEP IMPROVEMENT PROCESS) -->
+            <section id="itsm-view-csi" class="hidden space-y-8">
+                <!-- KPI Continual Service Improvement -->
+                <div>
+                    <h3 class="text-lg font-bold text-kai-navy mb-4">A. Key Performance Indicators — Continual Service Improvement</h3>
+                    <div id="csi-kpi-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+
+                <!-- 7-Step Improvement Process -->
+                <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100 space-y-6">
+                    <div>
+                        <h3 class="text-lg font-bold text-kai-navy">B. ITIL 7-Step Improvement Process</h3>
+                        <p class="text-sm text-slate-500">Siklus evaluasi berkelanjutan berdasarkan KPI yang belum memenuhi target (status Merah/Kuning)</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-7 gap-2">
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                            <span class="w-6 h-6 rounded-full bg-kai-navy text-white text-xs font-bold inline-flex items-center justify-center mb-1">1</span>
+                            <div class="text-xs font-bold text-kai-navy">Identify What Should Be Measured</div>
+                            <p class="text-[11px] text-slate-500 mt-1">Uptime 99.9%, MTTR ≤30m, CSAT ≥90%</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                            <span class="w-6 h-6 rounded-full bg-kai-navy text-white text-xs font-bold inline-flex items-center justify-center mb-1">2</span>
+                            <div class="text-xs font-bold text-kai-navy">Identify What Can Be Measured</div>
+                            <p class="text-[11px] text-slate-500 mt-1">Log server, tiket insiden, survei aplikasi</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                            <span class="w-6 h-6 rounded-full bg-kai-navy text-white text-xs font-bold inline-flex items-center justify-center mb-1">3</span>
+                            <div class="text-xs font-bold text-kai-navy">Gather the Data</div>
+                            <p class="text-[11px] text-slate-500 mt-1">Pengumpulan otomatis & form Data Collection</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                            <span class="w-6 h-6 rounded-full bg-kai-navy text-white text-xs font-bold inline-flex items-center justify-center mb-1">4</span>
+                            <div class="text-xs font-bold text-kai-navy">Process the Data</div>
+                            <p class="text-[11px] text-slate-500 mt-1">Kalkulasi rata-rata waktu pemulihan & rasio</p>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-center">
+                            <span class="w-6 h-6 rounded-full bg-amber-600 text-white text-xs font-bold inline-flex items-center justify-center mb-1">5</span>
+                            <div class="text-xs font-bold text-amber-900">Analyze the Data</div>
+                            <p class="text-[11px] text-amber-800 mt-1">Gap ditemukan pada Uptime, MTTR & CSAT</p>
+                        </div>
+                        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-center">
+                            <span class="w-6 h-6 rounded-full bg-kai-blue text-white text-xs font-bold inline-flex items-center justify-center mb-1">6</span>
+                            <div class="text-xs font-bold text-kai-navy">Present & Use Info</div>
+                            <p class="text-[11px] text-slate-600 mt-1">Laporan evaluasi manajemen & KPI Dashboard</p>
+                        </div>
+                        <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3 text-center">
+                            <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold inline-flex items-center justify-center mb-1">7</span>
+                            <div class="text-xs font-bold text-emerald-900">Implement Corrective Action</div>
+                            <p class="text-[11px] text-emerald-800 mt-1">Eksekusi rencana perbaikan di bawah</p>
+                        </div>
+                    </div>
+
+                    <!-- Analisis Gap KPI Bermasalah -->
+                    <div class="bg-rose-50/70 border border-rose-200 rounded-2xl p-5">
+                        <h4 class="font-bold text-rose-900 text-sm mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-magnifying-glass-chart"></i> Temuan Evaluasi Kinerja (KPI Tidak Memenuhi Target)
+                        </h4>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                            <div class="bg-white p-3.5 rounded-xl border border-rose-100">
+                                <div class="font-bold text-slate-800">1. System Uptime</div>
+                                <div class="mt-1 text-rose-600 font-semibold">Aktual: <span id="csi-gap-uptime">99.5%</span> | Target: ≥ 99.9%</div>
+                                <p class="text-slate-500 mt-1">Terjadi lonjakan trafik saat pemesanan tiket akhir pekan menyebabkan downtime singkat.</p>
+                            </div>
+                            <div class="bg-white p-3.5 rounded-xl border border-rose-100">
+                                <div class="font-bold text-slate-800">2. Rata-rata Waktu Pemulihan (MTTR)</div>
+                                <div class="mt-1 text-rose-600 font-semibold">Aktual: <span id="csi-gap-mttr">45 menit</span> | Target: ≤ 30 menit</div>
+                                <p class="text-slate-500 mt-1">Eskalasi insiden database pembayaran membutuhkan koordinasi manual antar tim.</p>
+                            </div>
+                            <div class="bg-white p-3.5 rounded-xl border border-rose-100">
+                                <div class="font-bold text-slate-800">3. Kepuasan Pelanggan (CSAT)</div>
+                                <div class="mt-1 text-rose-600 font-semibold">Aktual: <span id="csi-gap-csat">82%</span> | Target: ≥ 90%</div>
+                                <p class="text-slate-500 mt-1">Keluhan terkait kecepatan pencarian jadwal dan antrean pembayaran saat jam sibuk.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Daftar Rekomendasi Perbaikan Interaktif -->
+                    <div>
+                        <h4 class="font-bold text-kai-navy text-base mb-3">Rencana Tindakan Perbaikan (Corrective Actions)</h4>
+                        <div id="csi-recommendations-list" class="space-y-3">
+                            <!-- Diisi via JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. VIEW: DATA COLLECTION INTERFACE -->
+            <section id="itsm-view-datacollection" class="hidden space-y-6">
+                <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 text-sm text-kai-navy flex items-center gap-3">
+                    <i class="fa-solid fa-circle-info text-kai-blue text-xl"></i>
+                    <div>
+                        <strong>Antarmuka Pengumpulan Data KPI (ITIL Metric Collection):</strong> Input pada formulir di bawah ini tersimpan secara lokal dan langsung memperbarui nilai aktual KPI pada siklus ITIL terkait.
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- A. Form Penutupan Transaksi -->
+                    <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100 space-y-4">
+                        <h3 class="font-bold text-kai-navy border-b pb-3 flex items-center gap-2">
+                            <span class="bg-kai-blue text-white w-6 h-6 rounded-lg text-xs flex items-center justify-center">A</span>
+                            Form Penutupan Transaksi (Service Operation)
+                        </h3>
+                        <form onsubmit="handleDCTransaction(event)" class="space-y-3 text-sm">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Kode Transaksi</label>
+                                    <input type="text" id="dc-tx-code" value="TRX-2026-884" required class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Status Transaksi</label>
+                                    <select id="dc-tx-status" class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                        <option value="Berhasil">Berhasil</option>
+                                        <option value="Gagal">Gagal</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Waktu Transaksi</label>
+                                    <input type="time" id="dc-tx-time" value="10:00" required class="w-full px-2.5 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Waktu Bayar</label>
+                                    <input type="time" id="dc-tx-pay" value="10:02" required class="w-full px-2.5 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Terbit Tiket (detik)</label>
+                                    <input type="number" id="dc-tx-issue-sec" value="3" min="1" max="60" required class="w-full px-2.5 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Akurasi Pencatatan Transaksi</label>
+                                <select id="dc-tx-accuracy" class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                    <option value="Akurat">Akurat (100% Sesuai Ledger)</option>
+                                    <option value="Tidak Akurat">Tidak Akurat (Selisih Data)</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="w-full bg-kai-blue hover:bg-kai-navy text-white font-semibold py-2.5 rounded-xl transition">
+                                Simpan Log Transaksi & Perbarui KPI
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- B. Form Penanganan Insiden -->
+                    <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100 space-y-4">
+                        <h3 class="font-bold text-kai-navy border-b pb-3 flex items-center gap-2">
+                            <span class="bg-rose-600 text-white w-6 h-6 rounded-lg text-xs flex items-center justify-center">B</span>
+                            Form Penanganan Insiden (Incident Management)
+                        </h3>
+                        <form onsubmit="handleDCIncident(event)" class="space-y-3 text-sm">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor Insiden</label>
+                                    <input type="text" id="dc-inc-id" value="INC-2026-019" required class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Gangguan</label>
+                                    <select id="dc-inc-type" class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                        <option value="Payment Gateway Timeout">Payment Gateway Timeout</option>
+                                        <option value="Database Connection Pool">Database Connection Pool</option>
+                                        <option value="API Jadwal Kereta Lambat">API Jadwal Kereta Lambat</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 items-end">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Mulai Gangguan</label>
+                                    <input type="time" id="dc-inc-start" value="14:00" onchange="calculateIncidentDuration()" required class="w-full px-2.5 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Selesai Gangguan</label>
+                                    <input type="time" id="dc-inc-end" value="14:22" onchange="calculateIncidentDuration()" required class="w-full px-2.5 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                                <div class="bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 text-center">
+                                    <span class="block text-[10px] text-slate-500 uppercase">Durasi Pemulihan</span>
+                                    <span id="dc-inc-duration-display" class="font-bold text-kai-navy">22 menit</span>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Penyebab Gangguan</label>
+                                    <input type="text" id="dc-inc-cause" value="Lonjakan trafik pemesanan" required class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tindakan Pemulihan</label>
+                                    <input type="text" id="dc-inc-action" value="Auto-scaling node & restart cache" required class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 rounded-xl transition">
+                                Simpan Insiden & Hitung MTTR
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- C. Form Survei Kepuasan -->
+                    <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100 space-y-4">
+                        <h3 class="font-bold text-kai-navy border-b pb-3 flex items-center gap-2">
+                            <span class="bg-amber-500 text-white w-6 h-6 rounded-lg text-xs flex items-center justify-center">C</span>
+                            Form Rekap Survei Kepuasan (CSAT)
+                        </h3>
+                        <form onsubmit="handleDCSurvey(event)" class="space-y-3 text-sm">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor Transaksi</label>
+                                    <input type="text" id="dc-surv-tx" value="KAI7741B" required class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Rating Kepuasan (1-5)</label>
+                                    <select id="dc-surv-rating" class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                        <option value="5">5 - Sangat Puas (100%)</option>
+                                        <option value="4">4 - Puas (85%)</option>
+                                        <option value="3">3 - Cukup (70%)</option>
+                                        <option value="2">2 - Kurang Puas (50%)</option>
+                                        <option value="1">1 - Tidak Puas (25%)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Penilaian Kemudahan Aplikasi (Service Design)</label>
+                                <select id="dc-surv-ease" class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                    <option value="95">Sangat Mudah & Intuitif (95%)</option>
+                                    <option value="88">Cukup Mudah (88%)</option>
+                                    <option value="75">Perlu Perbaikan UI/UX (75%)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Komentar Pelanggan</label>
+                                <input type="text" id="dc-surv-comment" value="Proses cetak e-ticket sangat cepat." class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                            </div>
+                            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2.5 rounded-xl transition">
+                                Simpan Survei & Perbarui CSAT
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- D. Form Pembaruan Sistem -->
+                    <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100 space-y-4">
+                        <h3 class="font-bold text-kai-navy border-b pb-3 flex items-center gap-2">
+                            <span class="bg-emerald-600 text-white w-6 h-6 rounded-lg text-xs flex items-center justify-center">D</span>
+                            Form Pembaruan Sistem (Service Transition)
+                        </h3>
+                        <form onsubmit="handleDCChange(event)" class="space-y-3 text-sm">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor Perubahan (RFC)</label>
+                                    <input type="text" id="dc-chg-id" value="CHG-2026-042" required class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Penerapan</label>
+                                    <input type="date" id="dc-chg-date" required class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pembaruan Sistem</label>
+                                <input type="text" id="dc-chg-name" value="Optimasi Query Jadwal & Patch Keamanan v4.2" required class="w-full px-3 py-2 bg-slate-50 border rounded-xl">
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Status Penerapan</label>
+                                    <select id="dc-chg-status" class="w-full px-2.5 py-2 bg-slate-50 border rounded-xl">
+                                        <option value="Berhasil">Berhasil</option>
+                                        <option value="Rollback">Rollback</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Gangguan Pasca Rilis</label>
+                                    <input type="number" id="dc-chg-incidents" value="0" min="0" max="10" class="w-full px-2.5 py-2 bg-slate-50 border rounded-xl">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Dokumentasi</label>
+                                    <select id="dc-chg-doc" class="w-full px-2.5 py-2 bg-slate-50 border rounded-xl">
+                                        <option value="Lengkap">Lengkap (100%)</option>
+                                        <option value="Belum Lengkap">Belum Lengkap</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl transition">
+                                Simpan Catatan Perubahan (RFC)
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Log Aktivitas Data Collection -->
+                <div class="bg-white rounded-2xl p-6 card-shadow border border-slate-100">
+                    <h3 class="font-bold text-kai-navy mb-3">Riwayat Input Data Collection Terbaru</h3>
+                    <div id="dc-logs-container" class="space-y-2 text-xs">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. VIEW: KPI MONITORING DASHBOARD (ALL KPIs + FILTERS) -->
+            <section id="itsm-view-kpi-dashboard" class="hidden space-y-6">
+                <!-- Filter Bar -->
+                <div class="bg-white rounded-2xl p-5 card-shadow border border-slate-100 flex flex-col md:flex-row gap-4 items-end">
+                    <div class="flex-1 w-full">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Periode Evaluasi</label>
+                        <select id="filter-kpi-period" onchange="renderKPIMonitoringDashboard()" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium">
+                            <option value="Semester 1 2026 (Saat Ini)">Semester 1 2026 (Aktual Real-Time)</option>
+                            <option value="Q1 2026">Kuartal 1 2026</option>
+                            <option value="Q2 2026">Kuartal 2 2026</option>
+                        </select>
+                    </div>
+                    <div class="flex-1 w-full">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Siklus ITIL</label>
+                        <select id="filter-kpi-cycle" onchange="renderKPIMonitoringDashboard()" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium">
+                            <option value="ALL">Semua Siklus ITIL (22 KPI)</option>
+                            <option value="strategy">Service Strategy</option>
+                            <option value="design">Service Design</option>
+                            <option value="transition">Service Transition</option>
+                            <option value="operation">Service Operation</option>
+                            <option value="csi">Continual Service Improvement</option>
+                        </select>
+                    </div>
+                    <div class="flex-1 w-full">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Status Pencapaian</label>
+                        <select id="filter-kpi-status" onchange="renderKPIMonitoringDashboard()" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium">
+                            <option value="ALL">Semua Status</option>
+                            <option value="green">Hijau (Memenuhi Target)</option>
+                            <option value="yellow">Kuning (Mendekati Target)</option>
+                            <option value="red">Merah (Tidak Memenuhi Target)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Summary Bar Pencapaian KPI -->
+                <div id="kpi-monitoring-summary" class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                    <!-- Diisi via JS -->
+                </div>
+
+                <!-- Grid Seluruh KPI -->
+                <div id="kpi-monitoring-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <!-- Diisi via JS -->
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT LOGIC & SIMULATION STATE                                   -->
+    <!-- ===================================================================== -->
+    <script>
+        // 1. DATA KERETA SIMULASI REALISTIS
+        const TRAINS_DATA = [
+            { id: 'KA-01', name: 'Argo Lawu', class: 'Eksekutif (AA)', origin: 'Solo Balapan (SLO)', dest: 'Gambir (GMR)', dep: '08:00', arr: '15:15', duration: '7j 15m', price: 540000, seats: 18 },
+            { id: 'KA-02', name: 'Taksaka Pagi', class: 'Eksekutif (A)', origin: 'Yogyakarta (YK)', dest: 'Gambir (GMR)', dep: '08:45', arr: '15:25', duration: '6j 40m', price: 510000, seats: 12 },
+            { id: 'KA-03', name: 'Fajar Utama YK', class: 'Eksekutif / Ekonomi', origin: 'Yogyakarta (YK)', dest: 'Gambir (GMR)', dep: '07:00', arr: '14:35', duration: '7j 35m', price: 320000, seats: 24 },
+            { id: 'KA-04', name: 'Sancaka Pagi', class: 'Eksekutif', origin: 'Yogyakarta (YK)', dest: 'Surabaya Gubeng (SGU)', dep: '06:45', arr: '10:45', duration: '4j 00m', price: 290000, seats: 15 },
+            { id: 'KA-05', name: 'Argo Wilis', class: 'Eksekutif Panoramic', origin: 'Solo Balapan (SLO)', dest: 'Bandung (BD)', dep: '09:30', arr: '16:40', duration: '7j 10m', price: 480000, seats: 9 },
+            { id: 'KA-06', name: 'Lodaya Pagi', class: 'Eksekutif / Ekonomi', origin: 'Solo Balapan (SLO)', dest: 'Bandung (BD)', dep: '07:20', arr: '15:10', duration: '7j 50m', price: 275000, seats: 31 },
+            { id: 'KA-07', name: 'Turangga', class: 'Eksekutif', origin: 'Bandung (BD)', dest: 'Surabaya Gubeng (SGU)', dep: '18:10', arr: '04:21', duration: '10j 11m', price: 560000, seats: 14 },
+            { id: 'KA-08', name: 'Argo Parahyangan', class: 'Eksekutif', origin: 'Gambir (GMR)', dest: 'Bandung (BD)', dep: '09:15', arr: '12:05', duration: '2j 50m', price: 200000, seats: 22 }
+        ];
+
+        // 2. INITIAL STATE (DISIMPAN DI LOCALSTORAGE)
+        const STORAGE_KEY = 'kai_itsm_uas_mlti_v1';
+
+        const DEFAULT_STATE = {
+            isLoggedIn: true,
+            userName: 'Budi Santoso (Mahasiswa SI)',
+            overview: {
+                totalUsers: 10420,
+                totalTransactions: 8450,
+                successTransactions: 8112,
+                failedTransactions: 338,
+                totalComplaints: 142,
+                systemUptime: 99.5,      // Merah (Target >= 99.9%) - sesuai contoh CSI
+                avgRecoveryTime: 45,     // Merah (Target <= 30 menit) - sesuai contoh CSI
+                csatScore: 82.0          // Merah (Target >= 90%) - sesuai contoh CSI
+            },
+            monthlyCharts: {
+                labels: ['Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov'],
+                transactions: [6200, 7100, 6850, 7400, 7950, 8450],
+                success: [5980, 6810, 6590, 7120, 7640, 8112],
+                failed: [220, 290, 260, 280, 310, 338],
+                csat: [86, 85, 84, 83, 81, 82],
+                complaints: [110, 128, 120, 132, 148, 142]
+            },
+            orders: [
+                {
+                    bookingCode: 'KAI9021A',
+                    passengerName: 'Budi Santoso (Simulasi)',
+                    trainName: 'Taksaka Pagi',
+                    trainClass: 'Eksekutif (A)',
+                    origin: 'Yogyakarta (YK)',
+                    dest: 'Gambir (GMR)',
+                    date: '2026-11-30',
+                    dep: '08:45',
+                    seat: 'EKS-2 / 04A',
+                    passengers: 1,
+                    totalPrice: 510000,
+                    status: 'Berhasil',
+                    paymentMethod: 'KAIPay'
+                },
+                {
+                    bookingCode: 'KAI7741B',
+                    passengerName: 'Budi Santoso (Simulasi)',
+                    trainName: 'Sancaka Pagi',
+                    trainClass: 'Eksekutif',
+                    origin: 'Yogyakarta (YK)',
+                    dest: 'Surabaya Gubeng (SGU)',
+                    date: '2026-12-05',
+                    dep: '06:45',
+                    seat: 'EKS-1 / 11C',
+                    passengers: 1,
+                    totalPrice: 290000,
+                    status: 'Menunggu Pembayaran',
+                    paymentMethod: 'Virtual Account'
+                }
+            ],
+            complaints: [
+                {
+                    ticketId: 'SUP-2026-101',
+                    category: 'Aplikasi Lambat / Error',
+                    bookingCode: 'KAI9021A',
+                    desc: 'Loading pencarian jadwal agak lambat pada jam 19.00 WIB.',
+                    time: '2026-11-26 19:15',
+                    status: 'Diproses'
+                },
+                {
+                    ticketId: 'SUP-2026-098',
+                    category: 'E-Ticket Belum Terbit',
+                    bookingCode: 'KAI8810Z',
+                    desc: 'E-ticket terlambat masuk email setelah bayar QRIS.',
+                    time: '2026-11-24 10:05',
+                    status: 'Selesai'
+                }
+            ],
+            // 22 KPI LENGKAP BERDASARKAN 5 SIKLUS ITIL
+            kpis: [
+                // A. SERVICE STRATEGY (4 KPI)
+                { id: 'ss-1', cycle: 'strategy', cycleName: 'Service Strategy', name: 'Persentase peningkatan jumlah pengguna', target: 10, actual: 14.2, unit: '%/tahun', operator: '>=' },
+                { id: 'ss-2', cycle: 'strategy', cycleName: 'Service Strategy', name: 'Tingkat kepuasan pelanggan terhadap layanan pemesanan tiket', target: 90, actual: 82.0, unit: '%', operator: '>=' },
+                { id: 'ss-3', cycle: 'strategy', cycleName: 'Service Strategy', name: 'Persentase layanan yang sesuai dengan kebutuhan pelanggan', target: 95, actual: 96.0, unit: '%', operator: '>=' },
+                { id: 'ss-4', cycle: 'strategy', cycleName: 'Service Strategy', name: 'Persentase peningkatan jumlah transaksi pemesanan tiket', target: 10, actual: 12.8, unit: '%/tahun', operator: '>=' },
+
+                // B. SERVICE DESIGN (4 KPI)
+                { id: 'sd-1', cycle: 'design', cycleName: 'Service Design', name: 'Akurasi informasi jadwal, harga, dan ketersediaan tiket', target: 99, actual: 99.4, unit: '%', operator: '>=' },
+                { id: 'sd-2', cycle: 'design', cycleName: 'Service Design', name: 'Kepuasan pelanggan terhadap kemudahan penggunaan aplikasi', target: 90, actual: 88.5, unit: '%', operator: '>=' },
+                { id: 'sd-3', cycle: 'design', cycleName: 'Service Design', name: 'Persentase fitur aplikasi yang sesuai dengan kebutuhan pengguna', target: 95, actual: 95.0, unit: '%', operator: '>=' },
+                { id: 'sd-4', cycle: 'design', cycleName: 'Service Design', name: 'Persentase fitur yang memenuhi standar keamanan data', target: 99, actual: 100.0, unit: '%', operator: '>=' },
+
+                // C. SERVICE TRANSITION (4 KPI)
+                { id: 'st-1', cycle: 'transition', cycleName: 'Service Transition', name: 'Persentase pembaruan aplikasi yang berhasil diterapkan tanpa gangguan', target: 95, actual: 96.0, unit: '%', operator: '>=' },
+                { id: 'st-2', cycle: 'transition', cycleName: 'Service Transition', name: 'Persentase pengujian sistem yang berhasil sebelum aplikasi dirilis', target: 95, actual: 97.5, unit: '%', operator: '>=' },
+                { id: 'st-3', cycle: 'transition', cycleName: 'Service Transition', name: 'Jumlah gangguan akibat pembaruan sistem', target: 2, actual: 2, unit: 'gangguan', operator: '<=' },
+                { id: 'st-4', cycle: 'transition', cycleName: 'Service Transition', name: 'Persentase dokumentasi perubahan sistem yang lengkap', target: 100, actual: 92.0, unit: '%', operator: '>=' },
+
+                // D. SERVICE OPERATION (6 KPI)
+                { id: 'so-1', cycle: 'operation', cycleName: 'Service Operation', name: 'Rata-rata waktu pemulihan sistem ketika terjadi gangguan (MTTR)', target: 30, actual: 45, unit: 'menit', operator: '<=' },
+                { id: 'so-2', cycle: 'operation', cycleName: 'Service Operation', name: 'Persentase transaksi pemesanan tiket yang tercatat secara akurat', target: 99.9, actual: 99.92, unit: '%', operator: '>=' },
+                { id: 'so-3', cycle: 'operation', cycleName: 'Service Operation', name: 'Rata-rata waktu pembaruan status pemesanan setelah transaksi berhasil', target: 5, actual: 3.4, unit: 'detik', operator: '<=' },
+                { id: 'so-4', cycle: 'operation', cycleName: 'Service Operation', name: 'Persentase keluhan pelanggan yang berhasil diselesaikan', target: 85, actual: 86.5, unit: '%', operator: '>=' },
+                { id: 'so-5', cycle: 'operation', cycleName: 'Service Operation', name: 'Persentase pelanggan yang berhasil melakukan pemesanan tiket', target: 95, actual: 96.0, unit: '%', operator: '>=' },
+                { id: 'so-6', cycle: 'operation', cycleName: 'Service Operation', name: 'Persentase ketersediaan sistem (System Uptime)', target: 99.9, actual: 99.5, unit: '%', operator: '>=' },
+
+                // E. CONTINUAL SERVICE IMPROVEMENT (4 KPI)
+                { id: 'csi-1', cycle: 'csi', cycleName: 'Continual Service Improvement', name: 'Persentase rekomendasi perbaikan layanan yang berhasil diterapkan', target: 85, actual: 60.0, unit: '%', operator: '>=' },
+                { id: 'csi-2', cycle: 'csi', cycleName: 'Continual Service Improvement', name: 'Persentase penurunan gangguan layanan dibandingkan periode sebelumnya', target: 10, actual: 11.5, unit: '%', operator: '>=' },
+                { id: 'csi-3', cycle: 'csi', cycleName: 'Continual Service Improvement', name: 'Persentase peningkatan kepuasan pelanggan setelah perbaikan layanan', target: 5, actual: 4.2, unit: '%', operator: '>=' },
+                { id: 'csi-4', cycle: 'csi', cycleName: 'Continual Service Improvement', name: 'Persentase penurunan keluhan pelanggan setelah dilakukan perbaikan', target: 10, actual: 12.0, unit: '%', operator: '>=' }
+            ],
+            recommendations: [
+                { id: 'rec-1', title: 'Meningkatkan monitoring server & auto-scaling cloud', targetKpi: 'System Uptime (99.9%)', applied: true },
+                { id: 'rec-2', title: 'Mengoptimalkan proses pemulihan insiden otomatis (Runbook Automation)', targetKpi: 'Waktu Pemulihan ≤ 30 menit', applied: true },
+                { id: 'rec-3', title: 'Memperbaiki fitur pencarian tiket dengan caching jadwal Redis', targetKpi: 'Kepuasan Pelanggan ≥ 90%', applied: true },
+                { id: 'rec-4', title: 'Meningkatkan kapasitas sistem & antrean virtual saat periode ramai', targetKpi: 'System Uptime & Keberhasilan Transaksi', applied: false },
+                { id: 'rec-5', title: 'Melakukan evaluasi rutin mingguan terhadap keluhan pelanggan', targetKpi: 'Kepuasan Pelanggan ≥ 90%', applied: false }
+            ],
+            dcLogs: [
+                { time: 'Hari ini, 09:30', type: 'Insiden', detail: 'INC-2026-018 — Payment Gateway Timeout (Pemulihan: 45 menit)' },
+                { time: 'Hari ini, 08:15', type: 'Transaksi', detail: 'Batch Settlement 120 transaksi — Akurasi 100%' }
+            ]
+        };
+
+        let appState = loadState();
+        let selectedTrainForBooking = null;
+        let currentModalTicket = null;
+        let chartInstances = {};
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) return JSON.parse(saved);
+            } catch (e) {
+                console.error('Gagal memuat LocalStorage:', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Gagal menyimpan ke LocalStorage:', e);
+            }
+        }
+
+        function resetSimulationData() {
+            appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            saveState();
+            refreshAllViews();
+            showToast('Data simulasi berhasil direset ke kondisi awal UAS MLTI!', 'info');
+        }
+
+        // 3. HELPER FUNCTIONS (TOAST, FORMAT RUPIAH, EVALUASI STATUS KPI)
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-kai-navy text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-xmark',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+            const toast = document.createElement('div');
+            toast.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 max-w-md`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i> <span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function formatRupiah(num) {
+            return 'Rp ' + num.toLocaleString('id-ID');
+        }
+
+        // Evaluasi Status KPI: 'green', 'yellow', 'red'
+        function evaluateKPIStatus(kpi) {
+            const { target, actual, operator } = kpi;
+            if (operator === '>=') {
+                if (actual >= target) return { color: 'green', label: 'Memenuhi Target', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', bar: 'bg-emerald-500' };
+                // Mendekati target (dalam selisih 5% dari target)
+                if (actual >= target * 0.94) return { color: 'yellow', label: 'Mendekati Target', badge: 'bg-amber-100 text-amber-800 border-amber-200', bar: 'bg-amber-500' };
+                return { color: 'red', label: 'Tidak Memenuhi Target', badge: 'bg-rose-100 text-rose-800 border-rose-200', bar: 'bg-rose-500' };
+            } else { // operator === '<=' (misal waktu pemulihan <= 30 menit, gangguan <= 2)
+                if (actual <= target) return { color: 'green', label: 'Memenuhi Target', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', bar: 'bg-emerald-500' };
+                if (actual <= target * 1.25) return { color: 'yellow', label: 'Mendekati Target', badge: 'bg-amber-100 text-amber-800 border-amber-200', bar: 'bg-amber-500' };
+                return { color: 'red', label: 'Tidak Memenuhi Target', badge: 'bg-rose-100 text-rose-800 border-rose-200', bar: 'bg-rose-500' };
+            }
+        }
+
+        // 4. NAVIGASI UTAMA (CUSTOMER APP VS ITSM DASHBOARD)
+        function switchMainMode(mode) {
+            const custApp = document.getElementById('app-customer');
+            const itsmApp = document.getElementById('app-itsm');
+            const btnCust = document.getElementById('btn-mode-customer');
+            const btnItsm = document.getElementById('btn-mode-itsm');
+
+            if (mode === 'customer') {
+                custApp.classList.remove('hidden');
+                itsmApp.classList.add('hidden');
+                btnCust.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 bg-blue-600 text-white shadow';
+                btnItsm.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+            } else {
+                custApp.classList.add('hidden');
+                itsmApp.classList.remove('hidden');
+                btnItsm.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 bg-orange-500 text-white shadow';
+                btnCust.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+                renderOverviewDashboard();
+            }
+        }
+
+        // 5. CUSTOMER APPLICATION LOGIC
+        function navigateCustomer(viewName) {
+            ['beranda', 'pesan', 'pesanan', 'bantuan'].forEach(v => {
+                document.getElementById(`cust-view-${v}`).classList.add('hidden');
+                const navBtn = document.getElementById(`nav-cust-${v}`);
+                if (navBtn) {
+                    navBtn.className = 'cust-nav px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 flex items-center gap-1.5';
+                }
+            });
+
+            document.getElementById(`cust-view-${viewName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-cust-${viewName}`);
+            if (activeBtn) {
+                activeBtn.className = 'cust-nav px-4 py-2 rounded-lg text-sm font-semibold text-kai-blue bg-blue-50 flex items-center gap-1.5';
+            }
+
+            if (viewName === 'pesanan') renderMyOrders();
+            if (viewName === 'bantuan') renderComplaintsTable();
+        }
+
+        function toggleCustomerLogin() {
+            appState.isLoggedIn = !appState.isLoggedIn;
+            if (appState.isLoggedIn) {
+                appState.overview.totalUsers += 1;
+                showToast('Berhasil masuk sebagai Budi Santoso (Simulasi)', 'success');
+            } else {
+                showToast('Anda keluar dari sesi simulasi pelanggan', 'info');
+            }
+            saveState();
+            updateLoginUI();
+        }
+
+        function updateLoginUI() {
+            const label = document.getElementById('cust-user-label');
+            label.textContent = appState.isLoggedIn ? 'Budi Santoso' : 'Login Pelanggan';
+        }
+
+        function renderTrainsList(trains, passengers = 1, dateStr = '') {
+            const container = document.getElementById('train-list-container');
+            if (!dateStr) dateStr = document.getElementById('search-date').value;
+
+            if (trains.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-200">
+                        <p class="text-slate-600 font-medium">Tidak ada jadwal langsung untuk kombinasi stasiun tersebut.</p>
+                        <button onclick="renderTrainsList(TRAINS_DATA)" class="mt-3 text-sm text-kai-blue font-semibold underline">Tampilkan Semua Rute Simulasi</button>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = trains.map(train => `
+                <div class="bg-white rounded-2xl p-5 card-shadow border border-slate-100 hover:border-kai-blue/40 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="space-y-1 min-w-[200px]">
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-lg text-kai-navy">${train.name}</span>
+                            <span class="text-xs bg-blue-50 text-kai-blue font-semibold px-2.5 py-0.5 rounded-md">${train.id}</span>
+                        </div>
+                        <div class="text-xs font-medium text-slate-500">${train.class}</div>
+                    </div>
+
+                    <div class="flex items-center gap-4 sm:gap-8">
+                        <div>
+                            <div class="text-lg font-bold text-slate-800">${train.dep}</div>
+                            <div class="text-xs text-slate-500">${train.origin}</div>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <span class="text-[11px] text-slate-400 font-medium">${train.duration}</span>
+                            <div class="w-20 sm:w-28 h-[2px] bg-slate-200 relative my-1">
+                                <i class="fa-solid fa-train text-[10px] text-kai-blue absolute -top-1.5 left-1/2 -translate-x-1/2 bg-white px-1"></i>
+                            </div>
+                            <span class="text-[10px] text-emerald-600 font-semibold">Langsung</span>
+                        </div>
+                        <div>
+                            <div class="text-lg font-bold text-slate-800">${train.arr}</div>
+                            <div class="text-xs text-slate-500">${train.dest}</div>
+                        </div>
+                    </div>
+
+                    <div class="flex sm:items-center justify-between lg:justify-end gap-4 border-t lg:border-t-0 pt-3 lg:pt-0">
+                        <div class="text-left lg:text-right">
+                            <div class="text-lg font-extrabold text-orange-600">${formatRupiah(train.price)}<span class="text-xs font-normal text-slate-400">/org</span></div>
+                            <div class="text-xs font-semibold ${train.seats < 12 ? 'text-rose-600' : 'text-emerald-600'}">
+                                Tersedia ${train.seats} kursi
+                            </div>
+                        </div>
+                        <button onclick="selectTrainToBook('${train.id}', ${passengers}, '${dateStr}')" class="bg-kai-blue hover:bg-kai-navy text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition shadow-sm">
+                            Pilih Kereta
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function handleSearchTrains(e) {
+            e.preventDefault();
+            const origin = document.getElementById('search-origin').value;
+            const dest = document.getElementById('search-dest').value;
+            const date = document.getElementById('search-date').value;
+            const passengers = parseInt(document.getElementById('search-passengers').value);
+
+            if (origin === dest) {
+                showToast('Stasiun asal dan tujuan tidak boleh sama!', 'warning');
+                return;
+            }
+
+            const filtered = TRAINS_DATA.filter(t => t.origin === origin && t.dest === dest);
+            document.getElementById('search-result-title').textContent = `${origin} → ${dest}`;
+            document.getElementById('search-result-subtitle').textContent = `Tanggal: ${date} • ${passengers} Penumpang`;
+            
+            if (filtered.length > 0) {
+                renderTrainsList(filtered, passengers, date);
+            } else {
+                // Tampilkan jadwal yang disesuaikan rutenya secara dinamis agar user tetap bisa mencoba pemesanan rute manapun
+                const dynamicTrains = [
+                    { id: 'KA-91', name: 'Argo Nusantara (Simulasi)', class: 'Eksekutif', origin, dest, dep: '08:30', arr: '14:15', duration: '5j 45m', price: 420000, seats: 16 },
+                    { id: 'KA-92', name: 'Gajayana Ekspres (Simulasi)', class: 'Ekonomi Premium', origin, dest, dep: '13:15', arr: '19:30', duration: '6j 15m', price: 265000, seats: 28 }
+                ];
+                renderTrainsList(dynamicTrains, passengers, date);
+            }
+        }
+
+        function selectTrainToBook(trainId, passengers, dateStr) {
+            let train = TRAINS_DATA.find(t => t.id === trainId);
+            if (!train) {
+                const origin = document.getElementById('search-origin').value;
+                const dest = document.getElementById('search-dest').value;
+                train = { id: trainId, name: 'Argo Nusantara (Simulasi)', class: 'Eksekutif', origin, dest, dep: '08:30', arr: '14:15', duration: '5j 45m', price: 420000, seats: 16 };
+            }
+
+            selectedTrainForBooking = { ...train, passengers, date: dateStr };
+            
+            document.getElementById('booking-empty-state').classList.add('hidden');
+            document.getElementById('booking-form-container').classList.remove('hidden');
+
+            const total = train.price * passengers;
+            document.getElementById('booking-summary-details').innerHTML = `
+                <div class="bg-blue-50 p-3.5 rounded-xl border border-blue-100">
+                    <div class="font-bold text-kai-navy text-base">${train.name} (${train.id})</div>
+                    <div class="text-xs text-slate-600">${train.class}</div>
+                </div>
+                <div class="flex justify-between py-1 border-b border-slate-100">
+                    <span class="text-slate-500">Rute</span>
+                    <span class="font-semibold text-right">${train.origin} → ${train.dest}</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-slate-100">
+                    <span class="text-slate-500">Tanggal & Jam</span>
+                    <span class="font-semibold">${dateStr} • ${train.dep}</span>
+                </div>
+                <div class="flex justify-between py-1 border-b border-slate-100">
+                    <span class="text-slate-500">Penumpang</span>
+                    <span class="font-semibold">${passengers} Dewasa</span>
+                </div>
+                <div class="flex justify-between pt-2 text-base font-extrabold text-kai-navy">
+                    <span>Total Pembayaran</span>
+                    <span class="text-orange-600">${formatRupiah(total)}</span>
+                </div>
+            `;
+
+            navigateCustomer('pesan');
+        }
+
+        function processSimulatedPayment(outcomeStatus) {
+            if (!selectedTrainForBooking) return;
+
+            const name = document.getElementById('book-name').value || 'Penumpang Simulasi';
+            const paymentMethod = document.querySelector('input[name="payment_method"]:checked').value;
+            const code = 'KAI' + Math.floor(1000 + Math.random() * 9000) + String.fromCharCode(65 + Math.floor(Math.random() * 26));
+            const total = selectedTrainForBooking.price * selectedTrainForBooking.passengers;
+
+            const newOrder = {
+                bookingCode: code,
+                passengerName: name,
+                trainName: selectedTrainForBooking.name,
+                trainClass: selectedTrainForBooking.class,
+                origin: selectedTrainForBooking.origin,
+                dest: selectedTrainForBooking.dest,
+                date: selectedTrainForBooking.date,
+                dep: selectedTrainForBooking.dep,
+                seat: `EKS-${Math.ceil(Math.random() * 4)} / 0${Math.ceil(Math.random() * 9)}A`,
+                passengers: selectedTrainForBooking.passengers,
+                totalPrice: total,
+                status: outcomeStatus,
+                paymentMethod: paymentMethod
+            };
+
+            appState.orders.unshift(newOrder);
+
+            // UPDATE DATA & KPI ITSM DASHBOARD SECARA OTOMATIS
+            appState.overview.totalTransactions += 1;
+            appState.monthlyCharts.transactions[5] += 1;
+
+            if (outcomeStatus === 'Berhasil') {
+                appState.overview.successTransactions += 1;
+                appState.monthlyCharts.success[5] += 1;
+                // Update KPI Service Operation: % pelanggan berhasil memesan tiket
+                const kpiSuccess = appState.kpis.find(k => k.id === 'so-5');
+                if (kpiSuccess) kpiSuccess.actual = parseFloat(((appState.overview.successTransactions / appState.overview.totalTransactions) * 100).toFixed(2));
+                
+                showToast(`Pembayaran Berhasil! Kode Booking ${code} diterbitkan & KPI ITSM diperbarui.`, 'success');
+            } else {
+                appState.overview.failedTransactions += 1;
+                appState.monthlyCharts.failed[5] += 1;
+                const kpiSuccess = appState.kpis.find(k => k.id === 'so-5');
+                if (kpiSuccess) kpiSuccess.actual = parseFloat(((appState.overview.successTransactions / appState.overview.totalTransactions) * 100).toFixed(2));
+
+                showToast(`Transaksi ${code} Gagal! Insiden tercatat di ITSM Dashboard.`, 'error');
+            }
+
+            appState.dcLogs.unshift({
+                time: 'Baru saja',
+                type: 'Customer App',
+                detail: `Transaksi ${code} (${newOrder.trainName}) — Status: ${outcomeStatus}`
+            });
+
+            saveState();
+            updateOrdersBadge();
+            selectedTrainForBooking = null;
+            document.getElementById('booking-form-container').classList.add('hidden');
+            document.getElementById('booking-empty-state').classList.remove('hidden');
+            navigateCustomer('pesanan');
+        }
+
+        function updateOrdersBadge() {
+            document.getElementById('badge-pesanan-count').textContent = appState.orders.length;
+        }
+
+        function renderMyOrders() {
+            const container = document.getElementById('my-orders-list');
+            container.innerHTML = appState.orders.map((order, idx) => {
+                const statusColors = {
+                    'Berhasil': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                    'Menunggu Pembayaran': 'bg-amber-100 text-amber-800 border-amber-200',
+                    'Gagal': 'bg-rose-100 text-rose-800 border-rose-200',
+                    'Dibatalkan': 'bg-slate-200 text-slate-700 border-slate-300'
+                };
+
+                return `
+                <div class="bg-white rounded-2xl p-5 card-shadow border border-slate-100 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <span class="text-xs text-slate-400 font-semibold uppercase">Kode Booking</span>
+                                <div class="text-lg font-extrabold text-kai-navy tracking-wider">${order.bookingCode}</div>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-xs font-bold border ${statusColors[order.status] || 'bg-slate-100'}">
+                                ${order.status}
+                            </span>
+                        </div>
+                        <div class="font-bold text-slate-800">${order.trainName} <span class="text-xs font-normal text-slate-500">(${order.trainClass})</span></div>
+                        <div class="text-xs text-slate-600 mt-1">${order.origin} → ${order.dest}</div>
+                        <div class="text-xs text-slate-500 mt-1">Berangkat: ${order.date} • Pukul ${order.dep} • Kursi ${order.seat}</div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">Total Bayar</span>
+                            <span class="font-bold text-kai-navy">${formatRupiah(order.totalPrice)}</span>
+                        </div>
+                        <div class="flex gap-2">
+                            ${order.status === 'Berhasil' ? `
+                                <button onclick="openETicketModal(${idx})" class="bg-kai-blue hover:bg-kai-navy text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition">
+                                    <i class="fa-solid fa-qrcode mr-1"></i> Lihat E-Ticket
+                                </button>
+                                <button onclick="cancelTicketOrder(${idx})" class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-xl transition">
+                                    Batalkan
+                                </button>
+                            ` : ''}
+                            ${order.status === 'Menunggu Pembayaran' ? `
+                                <button onclick="completePendingOrder(${idx})" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition">
+                                    Bayar Sekarang
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function completePendingOrder(idx) {
+            appState.orders[idx].status = 'Berhasil';
+            appState.overview.successTransactions += 1;
+            appState.overview.totalTransactions += 1;
+            saveState();
+            renderMyOrders();
+            showToast(`Pembayaran tiket ${appState.orders[idx].bookingCode} berhasil!`, 'success');
+        }
+
+        function cancelTicketOrder(idx) {
+            appState.orders[idx].status = 'Dibatalkan';
+            saveState();
+            renderMyOrders();
+            showToast(`Tiket ${appState.orders[idx].bookingCode} telah dibatalkan (Simulasi Refund 75%).`, 'warning');
+        }
+
+        function openETicketModal(idx) {
+            const ticket = appState.orders[idx];
+            currentModalTicket = ticket;
+            const modal = document.getElementById('modal-eticket');
+            const content = document.getElementById('eticket-content');
+
+            content.innerHTML = `
+                <div class="flex justify-between items-center bg-blue-50 p-3.5 rounded-2xl border border-blue-100">
+                    <div>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase">Kode Booking</span>
+                        <div class="text-2xl font-black text-kai-navy tracking-widest">${ticket.bookingCode}</div>
+                    </div>
+                    <!-- Simulasi QR Code SVG -->
+                    <div class="bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+                        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="64" height="64" fill="white"/>
+                            <rect x="6" y="6" width="18" height="18" stroke="#0F1E54" stroke-width="4"/>
+                            <rect x="11" y="11" width="8" height="8" fill="#0F1E54"/>
+                            <rect x="40" y="6" width="18" height="18" stroke="#0F1E54" stroke-width="4"/>
+                            <rect x="45" y="11" width="8" height="8" fill="#0F1E54"/>
+                            <rect x="6" y="40" width="18" height="18" stroke="#0F1E54" stroke-width="4"/>
+                            <rect x="11" y="45" width="8" height="8" fill="#0F1E54"/>
+                            <rect x="30" y="10" width="4" height="14" fill="#0F1E54"/>
+                            <rect x="28" y="28" width="10" height="10" fill="#F97316"/>
+                            <rect x="42" y="30" width="14" height="4" fill="#0F1E54"/>
+                            <rect x="30" y="42" width="6" height="16" fill="#0F1E54"/>
+                            <rect x="42" y="42" width="14" height="14" fill="#0F1E54"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5 text-sm">
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Nama Penumpang</span>
+                        <span class="font-bold text-slate-800">${ticket.passengerName}</span>
+                    </div>
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Kereta Api</span>
+                        <span class="font-bold text-kai-navy">${ticket.trainName} (${ticket.trainClass})</span>
+                    </div>
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Asal → Tujuan</span>
+                        <span class="font-bold text-slate-800 text-right">${ticket.origin}<br>→ ${ticket.dest}</span>
+                    </div>
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Tanggal & Jam</span>
+                        <span class="font-bold text-slate-800">${ticket.date} | ${ticket.dep} WIB</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Nomor Kursi</span>
+                        <span class="font-extrabold text-orange-600">${ticket.seat}</span>
+                    </div>
+                </div>
+                <div class="text-[11px] text-center text-slate-400 bg-slate-50 p-2 rounded-lg">
+                    Tunjukkan E-Ticket & identitas asli saat boarding di stasiun.
+                </div>
+            `;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeETicketModal() {
+            const modal = document.getElementById('modal-eticket');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function downloadSimulatedTicket() {
+            if (!currentModalTicket) return;
+            const t = currentModalTicket;
+            const text = `=========================================\n       E-TICKET ACCESS BY KAI (SIMULASI)\n=========================================\nKode Booking : ${t.bookingCode}\nPenumpang    : ${t.passengerName}\nKereta Api   : ${t.trainName} (${t.trainClass})\nRute         : ${t.origin} -> ${t.dest}\nKeberangkatan: ${t.date} Pukul ${t.dep} WIB\nNomor Kursi  : ${t.seat}\nStatus       : ${t.status}\n=========================================\nDokumen Prototype UAS MLTI`;
+            const blob = new Blob([text], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ETicket_${t.bookingCode}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('File E-Ticket berhasil diunduh!', 'success');
+        }
+
+        // 6. CUSTOMER SUPPORT & SURVEI LOGIC
+        function handleSubmitComplaint(e) {
+            e.preventDefault();
+            const category = document.getElementById('comp-category').value;
+            const bookingCode = document.getElementById('comp-booking').value || '-';
+            const desc = document.getElementById('comp-desc').value;
+            const ticketId = 'SUP-2026-' + Math.floor(200 + Math.random() * 800);
+
+            appState.complaints.unshift({
+                ticketId,
+                category,
+                bookingCode,
+                desc,
+                time: 'Baru saja',
+                status: 'Baru'
+            });
+
+            appState.overview.totalComplaints += 1;
+            appState.monthlyCharts.complaints[5] += 1;
+            
+            saveState();
+            renderComplaintsTable();
+            document.getElementById('comp-desc').value = '';
+            showToast(`Tiket keluhan ${ticketId} berhasil dikirim! Total keluhan di ITSM diperbarui.`, 'success');
+        }
+
+        function renderComplaintsTable() {
+            const tbody = document.getElementById('complaints-table-body');
+            const statusBadges = {
+                'Baru': 'bg-rose-100 text-rose-800',
+                'Diproses': 'bg-amber-100 text-amber-800',
+                'Selesai': 'bg-emerald-100 text-emerald-800'
+            };
+
+            tbody.innerHTML = appState.complaints.map((c, idx) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-3 font-bold text-kai-navy">${c.ticketId}</td>
+                    <td class="py-3 px-3 font-medium">${c.category}</td>
+                    <td class="py-3 px-3 text-slate-600 max-w-xs truncate">${c.desc}</td>
+                    <td class="py-3 px-3 text-xs text-slate-500">${c.time}</td>
+                    <td class="py-3 px-3">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold ${statusBadges[c.status]}">${c.status}</span>
+                    </td>
+                    <td class="py-3 px-3">
+                        ${c.status !== 'Selesai' ? `
+                            <button onclick="advanceComplaintStatus(${idx})" class="text-xs bg-blue-50 text-kai-blue hover:bg-kai-blue hover:text-white px-2.5 py-1 rounded-lg font-semibold transition">
+                                Proses / Selesaikan
+                            </button>
+                        ` : '<span class="text-xs text-slate-400">Tuntas</span>'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function advanceComplaintStatus(idx) {
+            const current = appState.complaints[idx].status;
+            appState.complaints[idx].status = current === 'Baru' ? 'Diproses' : 'Selesai';
+            
+            // Update KPI penyelesaian keluhan
+            const resolvedCount = appState.complaints.filter(c => c.status === 'Selesai').length;
+            const kpiComp = appState.kpis.find(k => k.id === 'so-4');
+            if (kpiComp && appState.complaints.length > 0) {
+                kpiComp.actual = Math.min(100, parseFloat((85 + (resolvedCount * 1.5)).toFixed(1)));
+            }
+
+            saveState();
+            renderComplaintsTable();
+            showToast(`Status keluhan ${appState.complaints[idx].ticketId} diperbarui menjadi "${appState.complaints[idx].status}".`, 'info');
+        }
+
+        function handleCustomerSurvey(e) {
+            e.preventDefault();
+            const rating = parseInt(document.querySelector('input[name="cust_rating"]:checked').value);
+            const ease = parseInt(document.getElementById('surv-cust-ease').value);
+            const ratingPercent = rating * 20; // skala 5 -> 100%
+
+            // Hitung rata-rata baru CSAT
+            appState.overview.csatScore = parseFloat(((appState.overview.csatScore * 0.85) + (ratingPercent * 0.15)).toFixed(1));
+            appState.monthlyCharts.csat[5] = appState.overview.csatScore;
+
+            // Update KPI CSAT di Service Strategy & Kemudahan di Service Design
+            const kpiCsat = appState.kpis.find(k => k.id === 'ss-2');
+            if (kpiCsat) kpiCsat.actual = appState.overview.csatScore;
+
+            const kpiEase = appState.kpis.find(k => k.id === 'sd-2');
+            if (kpiEase) kpiEase.actual = parseFloat(((kpiEase.actual * 0.85) + ((ease * 20) * 0.15)).toFixed(1));
+
+            saveState();
+            showToast(`Terima kasih! CSAT diperbarui menjadi ${appState.overview.csatScore}% pada Dashboard ITSM.`, 'success');
+        }
+
+
+        // 7. ITSM DASHBOARD NAVIGATION & RENDERING
+        function navigateITSM(section) {
+            // Reset sidebar active state
+            document.querySelectorAll('.itsm-nav').forEach(btn => {
+                btn.className = 'itsm-nav w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 text-blue-100 hover:bg-white/10 transition';
+            });
+            const activeSide = document.getElementById(`side-${section}`);
+            if (activeSide) {
+                activeSide.className = 'itsm-nav w-full text-left px-4 py-2.5 rounded-xl flex items-center gap-3 sidebar-active transition';
+            }
+
+            // Hide all views
+            ['overview', 'cycle', 'csi', 'datacollection', 'kpi-dashboard'].forEach(v => {
+                document.getElementById(`itsm-view-${v}`).classList.add('hidden');
+            });
+
+            const titles = {
+                'overview': ['ITIL Service Management / Overview', 'Overview Kinerja Layanan TI'],
+                'kpi-dashboard': ['ITIL Service Management / KPI Monitoring', 'KPI Monitoring Dashboard (Semua Siklus)'],
+                'strategy': ['Siklus ITIL / Service Strategy', 'KPI Review — Service Strategy'],
+                'design': ['Siklus ITIL / Service Design', 'KPI Review — Service Design'],
+                'transition': ['Siklus ITIL / Service Transition', 'KPI Review — Service Transition'],
+                'operation': ['Siklus ITIL / Service Operation', 'KPI Review — Service Operation'],
+                'csi': ['Siklus ITIL / Continual Service Improvement', 'Continual Service Improvement (CSI)'],
+                'datacollection': ['Operasional Data / Data Collection', 'Data Collection Interface']
+            };
+
+            document.getElementById('itsm-breadcrumb').textContent = titles[section][0];
+            document.getElementById('itsm-page-title').textContent = titles[section][1];
+
+            if (section === 'overview') {
+                document.getElementById('itsm-view-overview').classList.remove('hidden');
+                renderOverviewDashboard();
+            } else if (['strategy', 'design', 'transition', 'operation'].includes(section)) {
+                document.getElementById('itsm-view-cycle').classList.remove('hidden');
+                renderITILCycleView(section);
+            } else if (section === 'csi') {
+                document.getElementById('itsm-view-csi').classList.remove('hidden');
+                renderCSIView();
+            } else if (section === 'datacollection') {
+                document.getElementById('itsm-view-datacollection').classList.remove('hidden');
+                renderDCLogs();
+            } else if (section === 'kpi-dashboard') {
+                document.getElementById('itsm-view-kpi-dashboard').classList.remove('hidden');
+                renderKPIMonitoringDashboard();
+            }
+        }
+
+        function renderOverviewDashboard() {
+            const ov = appState.overview;
+            const cardsData = [
+                { label: 'Total Pengguna', value: ov.totalUsers.toLocaleString('id-ID'), sub: '+14.2% YoY', icon: 'fa-users', color: 'text-kai-blue bg-blue-50' },
+                { label: 'Total Transaksi', value: ov.totalTransactions.toLocaleString('id-ID'), sub: 'Bulan berjalan', icon: 'fa-ticket', color: 'text-indigo-600 bg-indigo-50' },
+                { label: 'Transaksi Berhasil', value: ov.successTransactions.toLocaleString('id-ID'), sub: `${((ov.successTransactions/ov.totalTransactions)*100).toFixed(1)}% rasio sukses`, icon: 'fa-circle-check', color: 'text-emerald-600 bg-emerald-50' },
+                { label: 'Transaksi Gagal', value: ov.failedTransactions.toLocaleString('id-ID'), sub: `${((ov.failedTransactions/ov.totalTransactions)*100).toFixed(1)}% timeout/batal`, icon: 'fa-circle-xmark', color: 'text-rose-600 bg-rose-50' },
+                { label: 'Total Keluhan', value: ov.totalComplaints, sub: 'Tiket bantuan masuk', icon: 'fa-headset', color: 'text-amber-600 bg-amber-50' },
+                { label: 'System Uptime', value: `${ov.systemUptime}%`, sub: 'Target: ≥ 99.9%', icon: 'fa-server', color: ov.systemUptime >= 99.9 ? 'text-emerald-600 bg-emerald-50' : 'text-rose-600 bg-rose-50' },
+                { label: 'Rata-rata Pemulihan', value: `${ov.avgRecoveryTime} mnt`, sub: 'Target: ≤ 30 menit', icon: 'fa-stopwatch', color: ov.avgRecoveryTime <= 30 ? 'text-emerald-600 bg-emerald-50' : 'text-rose-600 bg-rose-50' },
+                { label: 'Customer Satisfaction', value: `${ov.csatScore}%`, sub: 'Target: ≥ 90%', icon: 'fa-face-smile', color: ov.csatScore >= 90 ? 'text-emerald-600 bg-emerald-50' : 'text-amber-600 bg-amber-50' }
+            ];
+
+            document.getElementById('overview-summary-cards').innerHTML = cardsData.map(c => `
+                <div class="bg-white rounded-2xl p-5 card-shadow border border-slate-100 flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-semibold text-slate-500">${c.label}</div>
+                        <div class="text-2xl font-extrabold text-kai-navy mt-1">${c.value}</div>
+                        <div class="text-[11px] font-medium text-slate-400 mt-1">${c.sub}</div>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl ${c.color} flex items-center justify-center text-xl">
+                        <i class="fa-solid ${c.icon}"></i>
+                    </div>
+                </div>
+            `).join('');
+
+            renderOverviewCharts();
+        }
+
+        function renderOverviewCharts() {
+            const mc = appState.monthlyCharts;
+            
+            // Destroy existing charts to avoid canvas reuse error
+            Object.values(chartInstances).forEach(ch => ch.destroy());
+
+            // 1. Grafik Jumlah Transaksi per Bulan
+            chartInstances.tx = new Chart(document.getElementById('chart-monthly-tx'), {
+                type: 'line',
+                data: {
+                    labels: mc.labels,
+                    datasets: [{
+                        label: 'Total Transaksi',
+                        data: mc.transactions,
+                        borderColor: '#1E40AF',
+                        backgroundColor: 'rgba(30, 64, 175, 0.1)',
+                        fill: true,
+                        tension: 0.35,
+                        borderWidth: 3
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            // 2. Grafik Transaksi Berhasil vs Gagal
+            chartInstances.sf = new Chart(document.getElementById('chart-success-fail'), {
+                type: 'bar',
+                data: {
+                    labels: mc.labels,
+                    datasets: [
+                        { label: 'Berhasil', data: mc.success, backgroundColor: '#10B981', borderRadius: 6 },
+                        { label: 'Gagal', data: mc.failed, backgroundColor: '#EF4444', borderRadius: 6 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // 3. Grafik Tren Kepuasan Pelanggan
+            chartInstances.csat = new Chart(document.getElementById('chart-csat-trend'), {
+                type: 'line',
+                data: {
+                    labels: mc.labels,
+                    datasets: [
+                        { label: 'CSAT Aktual (%)', data: mc.csat, borderColor: '#F59E0B', backgroundColor: 'rgba(245, 158, 11, 0.1)', fill: true, tension: 0.3, borderWidth: 3 },
+                        { label: 'Target Minimal (90%)', data: [90, 90, 90, 90, 90, 90], borderColor: '#10B981', borderDash: [5, 5], borderWidth: 2, pointRadius: 0 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 60, max: 100 } } }
+            });
+
+            // 4. Grafik Jumlah Keluhan Pelanggan
+            chartInstances.comp = new Chart(document.getElementById('chart-complaints-trend'), {
+                type: 'bar',
+                data: {
+                    labels: mc.labels,
+                    datasets: [{
+                        label: 'Keluhan Pelanggan',
+                        data: mc.complaints,
+                        backgroundColor: '#3B82F6',
+                        borderRadius: 6
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function createKPICardHTML(kpi) {
+            const status = evaluateKPIStatus(kpi);
+            const targetText = `${kpi.operator === '<=' ? 'Maks.' : 'Min.'} ${kpi.target} ${kpi.unit}`;
+            
+            // Hitung persentase visual progress bar
+            let pct = 0;
+            if (kpi.operator === '>=') {
+                pct = Math.min(100, Math.round((kpi.actual / kpi.target) * 100));
+            } else {
+                pct = kpi.actual <= kpi.target ? 100 : Math.max(20, Math.round((kpi.target / kpi.actual) * 100));
+            }
+
+            return `
+                <div class="bg-white rounded-2xl p-5 card-shadow border border-slate-100 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${kpi.cycleName}</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${status.badge}">
+                                ${status.label}
+                            </span>
+                        </div>
+                        <h4 class="font-bold text-slate-800 text-sm leading-snug">${kpi.name}</h4>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-end">
+                            <div>
+                                <span class="text-xs text-slate-400 block">Nilai Aktual</span>
+                                <span class="text-2xl font-extrabold text-kai-navy">${kpi.actual} <span class="text-xs font-semibold text-slate-500">${kpi.unit}</span></span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs text-slate-400 block">Target</span>
+                                <span class="text-xs font-bold text-slate-700">${targetText}</span>
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                            <div class="${status.bar} h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderITILCycleView(cycleKey) {
+            const descriptions = {
+                'strategy': '<strong>Service Strategy:</strong> Memastikan layanan pemesanan tiket online Access by KAI selaras dengan tujuan bisnis perusahaan, pertumbuhan pengguna, serta nilai kepuasan pelanggan.',
+                'design': '<strong>Service Design:</strong> Merancang arsitektur aplikasi, antarmuka pengguna (UI/UX), akurasi data jadwal kereta, serta standar keamanan transaksi elektronik.',
+                'transition': '<strong>Service Transition:</strong> Mengelola proses rilis pembaruan aplikasi, pengujian sistem (UAT), dokumentasi perubahan (RFC), dan meminimalkan gangguan pasca-rilis.',
+                'operation': '<strong>Service Operation:</strong> Menjaga ketersediaan sistem harian (System Uptime), kecepatan pemulihan insiden (MTTR), akurasi transaksi, dan penyelesaian keluhan pelanggan.'
+            };
+
+            document.getElementById('cycle-description-banner').innerHTML = descriptions[cycleKey];
+            const filteredKPIs = appState.kpis.filter(k => k.cycle === cycleKey);
+            document.getElementById('cycle-kpi-grid').innerHTML = filteredKPIs.map(createKPICardHTML).join('');
+        }
+
+        function renderCSIView() {
+            const csiKPIs = appState.kpis.filter(k => k.cycle === 'csi');
+            document.getElementById('csi-kpi-grid').innerHTML = csiKPIs.map(createKPICardHTML).join('');
+
+            // Update nilai gap dinamis
+            document.getElementById('csi-gap-uptime').textContent = `${appState.overview.systemUptime}%`;
+            document.getElementById('csi-gap-mttr').textContent = `${appState.overview.avgRecoveryTime} menit`;
+            document.getElementById('csi-gap-csat').textContent = `${appState.overview.csatScore}%`;
+
+            // Render Rekomendasi Perbaikan
+            const recContainer = document.getElementById('csi-recommendations-list');
+            recContainer.innerHTML = appState.recommendations.map((rec, idx) => `
+                <div class="p-4 rounded-xl border ${rec.applied ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <div class="mt-0.5 text-lg ${rec.applied ? 'text-emerald-600' : 'text-slate-400'}">
+                            <i class="fa-solid ${rec.applied ? 'fa-circle-check' : 'fa-circle-dot'}"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-sm text-slate-800">${rec.title}</div>
+                            <div class="text-xs text-slate-500">Dampak Target: <span class="font-semibold text-kai-blue">${rec.targetKpi}</span></div>
+                        </div>
+                    </div>
+                    <button onclick="toggleRecommendationApplied(${idx})" class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${rec.applied ? 'bg-emerald-600 text-white' : 'bg-kai-blue hover:bg-kai-navy text-white'}">
+                        ${rec.applied ? '✓ Perbaikan Diterapkan' : 'Tandai Perbaikan Diterapkan'}
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function toggleRecommendationApplied(idx) {
+            appState.recommendations[idx].applied = !appState.recommendations[idx].applied;
+            
+            // Hitung ulang KPI CSI-1 (% rekomendasi perbaikan diterapkan)
+            const appliedCount = appState.recommendations.filter(r => r.applied).length;
+            const pct = Math.round((appliedCount / appState.recommendations.length) * 100);
+            const kpiCsi1 = appState.kpis.find(k => k.id === 'csi-1');
+            if (kpiCsi1) kpiCsi1.actual = pct;
+
+            // Simulasi peningkatan bertahap jika rekomendasi diterapkan
+            if (appState.recommendations[idx].applied) {
+                appState.overview.systemUptime = Math.min(99.95, parseFloat((appState.overview.systemUptime + 0.15).toFixed(2)));
+                appState.overview.avgRecoveryTime = Math.max(22, appState.overview.avgRecoveryTime - 6);
+                const kpiUptime = appState.kpis.find(k => k.id === 'so-6');
+                const kpiMttr = appState.kpis.find(k => k.id === 'so-1');
+                if (kpiUptime) kpiUptime.actual = appState.overview.systemUptime;
+                if (kpiMttr) kpiMttr.actual = appState.overview.avgRecoveryTime;
+                showToast(`Perbaikan diterapkan! Implementasi CSI kini ${pct}% & metrik layanan membaik.`, 'success');
+            } else {
+                showToast(`Status perbaikan diubah menjadi belum diterapkan (${pct}%).`, 'info');
+            }
+
+            saveState();
+            renderCSIView();
+        }
+
+        // 8. DATA COLLECTION FORMS HANDLERS
+        function calculateIncidentDuration() {
+            const start = document.getElementById('dc-inc-start').value;
+            const end = document.getElementById('dc-inc-end').value;
+            if (!start || !end) return 20;
+
+            const [sh, sm] = start.split(':').map(Number);
+            const [eh, em] = end.split(':').map(Number);
+            let diff = (eh * 60 + em) - (sh * 60 + sm);
+            if (diff <= 0) diff += 1440; // lintas tengah malam
+            document.getElementById('dc-inc-duration-display').textContent = `${diff} menit`;
+            return diff;
+        }
+
+        function handleDCTransaction(e) {
+            e.preventDefault();
+            const code = document.getElementById('dc-tx-code').value;
+            const status = document.getElementById('dc-tx-status').value;
+            const issueSec = parseFloat(document.getElementById('dc-tx-issue-sec').value);
+            const acc = document.getElementById('dc-tx-accuracy').value;
+
+            appState.overview.totalTransactions += 1;
+            if (status === 'Berhasil') appState.overview.successTransactions += 1;
+            else appState.overview.failedTransactions += 1;
+
+            // Update KPI waktu pembaruan status (so-3) & akurasi (so-2)
+            const kpiTime = appState.kpis.find(k => k.id === 'so-3');
+            if (kpiTime) kpiTime.actual = parseFloat(((kpiTime.actual + issueSec) / 2).toFixed(1));
+
+            const kpiAcc = appState.kpis.find(k => k.id === 'so-2');
+            if (kpiAcc && acc === 'Tidak Akurat') kpiAcc.actual = parseFloat((kpiAcc.actual - 0.1).toFixed(2));
+
+            appState.dcLogs.unshift({ time: 'Baru saja', type: 'Transaksi', detail: `${code} (${status}) — Terbit e-ticket: ${issueSec} dtk (${acc})` });
+            saveState();
+            renderDCLogs();
+            showToast('Data Penutupan Transaksi disimpan & KPI Service Operation diperbarui!', 'success');
+        }
+
+        function handleDCIncident(e) {
+            e.preventDefault();
+            const id = document.getElementById('dc-inc-id').value;
+            const type = document.getElementById('dc-inc-type').value;
+            const duration = calculateIncidentDuration();
+
+            // Perbarui rata-rata waktu pemulihan (MTTR)
+            const newMttr = Math.round((appState.overview.avgRecoveryTime + duration) / 2);
+            appState.overview.avgRecoveryTime = newMttr;
+            const kpiMttr = appState.kpis.find(k => k.id === 'so-1');
+            if (kpiMttr) kpiMttr.actual = newMttr;
+
+            appState.dcLogs.unshift({ time: 'Baru saja', type: 'Insiden', detail: `${id} (${type}) — Waktu pemulihan: ${duration} menit (MTTR baru: ${newMttr} mnt)` });
+            saveState();
+            renderDCLogs();
+            showToast(`Insiden ${id} tercatat (${duration} menit). KPI MTTR diperbarui menjadi ${newMttr} menit!`, 'success');
+        }
+
+        function handleDCSurvey(e) {
+            e.preventDefault();
+            const tx = document.getElementById('dc-surv-tx').value;
+            const rating = parseInt(document.getElementById('dc-surv-rating').value);
+            const ease = parseFloat(document.getElementById('dc-surv-ease').value);
+
+            const ratingMap = { 5: 100, 4: 85, 3: 70, 2: 50, 1: 25 };
+            const newCsat = parseFloat(((appState.overview.csatScore + ratingMap[rating]) / 2).toFixed(1));
+            appState.overview.csatScore = newCsat;
+
+            const kpiCsat = appState.kpis.find(k => k.id === 'ss-2');
+            if (kpiCsat) kpiCsat.actual = newCsat;
+
+            const kpiEase = appState.kpis.find(k => k.id === 'sd-2');
+            if (kpiEase) kpiEase.actual = parseFloat(((kpiEase.actual + ease) / 2).toFixed(1));
+
+            appState.dcLogs.unshift({ time: 'Baru saja', type: 'Survei CSAT', detail: `Tx ${tx} — Rating ${rating}/5 (CSAT Dashboard: ${newCsat}%)` });
+            saveState();
+            renderDCLogs();
+            showToast(`Survei kepuasan disimpan! CSAT diperbarui menjadi ${newCsat}%.`, 'success');
+        }
+
+        function handleDCChange(e) {
+            e.preventDefault();
+            const id = document.getElementById('dc-chg-id').value;
+            const name = document.getElementById('dc-chg-name').value;
+            const status = document.getElementById('dc-chg-status').value;
+            const incidents = parseInt(document.getElementById('dc-chg-incidents').value);
+            const docStatus = document.getElementById('dc-chg-doc').value;
+
+            const kpiSt1 = appState.kpis.find(k => k.id === 'st-1');
+            const kpiSt3 = appState.kpis.find(k => k.id === 'st-3');
+            const kpiSt4 = appState.kpis.find(k => k.id === 'st-4');
+
+            if (kpiSt1 && status === 'Berhasil') kpiSt1.actual = Math.min(100, parseFloat((kpiSt1.actual + 0.5).toFixed(1)));
+            if (kpiSt3) kpiSt3.actual = incidents;
+            if (kpiSt4 && docStatus === 'Lengkap') kpiSt4.actual = Math.min(100, parseFloat((kpiSt4.actual + 2).toFixed(1)));
+
+            appState.dcLogs.unshift({ time: 'Baru saja', type: 'Change (RFC)', detail: `${id}: ${name} — Status: ${status}, Gangguan: ${incidents}, Dok: ${docStatus}` });
+            saveState();
+            renderDCLogs();
+            showToast(`Pembaruan sistem ${id} berhasil dicatat ke KPI Service Transition!`, 'success');
+        }
+
+        function renderDCLogs() {
+            const container = document.getElementById('dc-logs-container');
+            container.innerHTML = appState.dcLogs.map(log => `
+                <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                    <div>
+                        <span class="font-bold text-kai-blue mr-2">[${log.type}]</span>
+                        <span class="text-slate-700">${log.detail}</span>
+                    </div>
+                    <span class="text-slate-400 text-[11px]">${log.time}</span>
+                </div>
+            `).join('');
+        }
+
+        // 9. KPI MONITORING DASHBOARD (ALL KPIs + FILTER)
+        function renderKPIMonitoringDashboard() {
+            const cycleFilter = document.getElementById('filter-kpi-cycle').value;
+            const statusFilter = document.getElementById('filter-kpi-status').value;
+
+            let filtered = appState.kpis;
+            if (cycleFilter !== 'ALL') {
+                filtered = filtered.filter(k => k.cycle === cycleFilter);
+            }
+            if (statusFilter !== 'ALL') {
+                filtered = filtered.filter(k => evaluateKPIStatus(k).color === statusFilter);
+            }
+
+            // Hitung Summary Pencapaian Keseluruhan
+            const totalAll = appState.kpis.length;
+            const greenCount = appState.kpis.filter(k => evaluateKPIStatus(k).color === 'green').length;
+            const yellowCount = appState.kpis.filter(k => evaluateKPIStatus(k).color === 'yellow').length;
+            const redCount = appState.kpis.filter(k => evaluateKPIStatus(k).color === 'red').length;
+
+            document.getElementById('kpi-monitoring-summary').innerHTML = `
+                <div class="bg-white p-4 rounded-2xl card-shadow border border-slate-100">
+                    <div class="text-xs text-slate-500 font-semibold">Total Indikator KPI</div>
+                    <div class="text-2xl font-extrabold text-kai-navy mt-1">${totalAll} KPI</div>
+                </div>
+                <div class="bg-emerald-50 p-4 rounded-2xl border border-emerald-200">
+                    <div class="text-xs text-emerald-700 font-semibold">Memenuhi Target (Hijau)</div>
+                    <div class="text-2xl font-extrabold text-emerald-800 mt-1">${greenCount} KPI</div>
+                </div>
+                <div class="bg-amber-50 p-4 rounded-2xl border border-amber-200">
+                    <div class="text-xs text-amber-700 font-semibold">Mendekati Target (Kuning)</div>
+                    <div class="text-2xl font-extrabold text-amber-800 mt-1">${yellowCount} KPI</div>
+                </div>
+                <div class="bg-rose-50 p-4 rounded-2xl border border-rose-200">
+                    <div class="text-xs text-rose-700 font-semibold">Tidak Memenuhi Target (Merah)</div>
+                    <div class="text-2xl font-extrabold text-rose-800 mt-1">${redCount} KPI</div>
+                </div>
+            `;
+
+            const grid = document.getElementById('kpi-monitoring-grid');
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl text-center text-slate-500">Tidak ada KPI yang sesuai dengan kombinasi filter yang dipilih.</div>`;
+            } else {
+                grid.innerHTML = filtered.map(createKPICardHTML).join('');
+            }
+        }
+
+        function refreshAllViews() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('search-date').value = today;
+            document.getElementById('dc-chg-date').value = today;
+            
+            updateLoginUI();
+            updateOrdersBadge();
+            renderTrainsList(TRAINS_DATA, 1, today);
+            renderMyOrders();
+            renderComplaintsTable();
+            renderOverviewDashboard();
+        }
+
+        // Inisialisasi saat halaman dimuat
+        window.onload = function() {
+            refreshAllViews();
+        };
+    </script>
+</body>
+</html>
